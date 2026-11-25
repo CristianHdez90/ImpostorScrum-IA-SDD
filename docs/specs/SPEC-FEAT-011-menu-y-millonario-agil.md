@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.1.0 |
+| Versión | 0.2.0 |
 | Estado | **Implementada** en la carpeta de trabajo (G4/G5 locales). Sin desplegar: requiere G6 |
-| Autorización | APR-023 (CristianDev, 2026-11-24) |
+| Autorización | APR-023; decisiones confirmadas y regla D-11 en APR-024 (CristianDev, 2026-11-24) |
 | Referencias | `PROMPT-MAESTRO-MILLONARIO-AGIL-SDD.md` 1.0.0 y `PROMPT-IMPLEMENTACION-MILLONARIO-AGIL.md` |
 | Modalidad | EVOLUCIÓN de Farsante Scrum: se reutilizan sala, sesión, QR, presencia, CAS, sincronización, mesa, gestión de participantes y podio |
 
@@ -30,11 +30,11 @@ Se implementan los requisitos RF-001 a RF-009 del prompt maestro, con estas regl
 | Sala | 3–12 participantes, código, enlace y QR; quitar participantes; nombre visible | **Acordado** |
 | Bancos | Mixto, Scrum, Agilidad y Kanban, QA y pruebas, DevOps, IA para equipos; 18 preguntas por banco (6 por dificultad) y 3 de ordenar; solo en el servidor | Propuesta (D-04) |
 | Configuración | Banco, rondas (1–12), preguntas por escalera (5, 10, 15) y tiempo (progresivo 20/30/45 s o fijo 30/45/60 s); se valida que el banco alcance sin repetir preguntas | Propuesta |
-| Dedo más rápido | Cuenta atrás común de 3 s, 30 s para ordenar, tiempo medido en el servidor; si nadie acierta se repite una vez y luego gana quien más posiciones acertó; rotación de la silla caliente | Propuesta (D-03, D-09) |
-| Escalera | Puntos Fibonacci (1, 2, 3, 5…), dos seguros (1/3 y 2/3), «Confirmar respuesta» con confirmación, retirarse, revelación de 8 s con explicación y fuente | Propuesta (D-02) |
-| Tiempo agotado | Cuenta como respuesta incorrecta (conserva el seguro) | Propuesta (D-05) |
-| Comodines | 50:50, consulta al público (20 s) y llamada a un compañero (30 s); el reloj se pausa y se reanuda con el tiempo restante | Propuesta (D-07) |
-| Público | Predicción secreta A–D, editable hasta que el concursante confirme; +1 punto por acierto | Propuesta (D-02) |
+| Dedo más rápido | Cuenta atrás común de 3 s, 30 s para ordenar, tiempo medido en el servidor; **solo se sienta quien ordena bien**: si ningún elegible acierta, se repite con otra pregunta; rotación de la silla caliente | **Confirmado** (D-03, D-09, D-11) |
+| Escalera | Puntos Fibonacci (1, 2, 3, 5…), dos seguros (1/3 y 2/3), «Confirmar respuesta» con confirmación, retirarse, revelación de 8 s con explicación y fuente | **Confirmado** (D-02) |
+| Tiempo agotado | Cuenta como respuesta incorrecta (conserva el seguro) | **Confirmado** (D-05) |
+| Comodines | 50:50, consulta al público (20 s) y llamada a un compañero (30 s); el reloj se pausa y se reanuda con el tiempo restante | **Confirmado** (D-07) |
+| Público | Predicción secreta A–D, editable hasta que el concursante confirme; +1 punto por acierto | **Confirmado** (D-02) |
 | Rondas y podio | Fin de ronda con «Para conversar», pausa de 20 s o «Continuar» del anfitrión; podio con empates compartidos y clasificación (escalera + público) | Propuesta |
 | Anfitrión | Reiniciar en cualquier fase; terminar la escalera de un concursante desconectado (conserva el seguro) | Propuesta |
 
@@ -76,7 +76,7 @@ Banco personalizado (D-06), comodines adicionales, modo sin reloj (D-08), vista 
 ## 06. Evidencia (2026-11-24, entorno en la nube de la sesión)
 
 - `npm run lint`: sin errores. `npm run check`: 25/25 archivos.
-- `npm test`: **109/109** (incluye 9 pruebas unitarias y 2 de API nuevas).
-- `npx playwright test`: **54/54** (escritorio y móvil, incluida una ronda completa de Millonario hasta el podio).
+- `npm test`: **110/110** (0.2.0) (incluye 9 pruebas unitarias y 2 de API nuevas).
+- `npx playwright test`: **56/56** (0.2.0, incluye la llamada a un compañero) (escritorio y móvil, incluida una ronda completa de Millonario hasta el podio).
 - Revisión visual con capturas del menú, la portada, la sala de espera, el dedo más rápido, la pregunta (concursante y público), la consulta al público y la revelación.
 - No ejecutado: CI de GitHub, Preview y Production, lector de pantalla, contraste medido y revisión editorial de las preguntas.

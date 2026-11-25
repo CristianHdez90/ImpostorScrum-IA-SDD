@@ -203,12 +203,13 @@
     if (box.hidden) return;
     var r = dto.fastest.result;
     var headline;
-    if (r.repeat) headline = 'Nadie acertó el orden. ¡Va otra pregunta!';
+    if (r.repeat) headline = 'Nadie que pueda sentarse acertó el orden. ¡Va otra pregunta!';
     else if (r.winnerIsMe) headline = '¡Pasas a la silla caliente!';
     else headline = r.winnerName + ' pasa a la silla caliente.';
     $('mill-fr-headline').textContent = headline;
     var notes = [];
-    if (r.byRule) notes.push('Nadie acertó del todo: pasa quien acertó más posiciones en menos tiempo.');
+    if (r.repeat) notes.push('Solo se sienta en la silla caliente quien ordena bien.');
+    if (r.seatedOnlyCorrect) notes.push('Acertó alguien que ya estuvo en la silla caliente: primero deben pasar los demás.');
     if (r.rotationApplied) notes.push('Quienes ya se sentaron en la silla caliente no pueden volver hasta que pasen los demás.');
     $('mill-fr-note').textContent = notes.join(' ');
     $('mill-fr-note').hidden = notes.length === 0;

@@ -46,3 +46,19 @@
 | D-21 | Tipografía | Fuentes del sistema / fuente web | Fuentes del sistema (sin solicitudes externas) | No | [design-system.md](../ux/design-system.md) |
 | D-26 | Despliegues automáticos de Vercel por Git y protección de despliegues | Activos / desactivados con `git.deploymentEnabled` | Desactivar en `main` hasta definir G6; Preview protegido; Production accesible a invitados | No (sí para G6) | [despliegue](../operations/deployment-and-rollback.md) |
 | D-27 | Registro de nombres y códigos en logs | No registrar / registrar con hash | No registrar nombres; código de sala solo como hash truncado | No | threat-model.md |
+
+## Decisiones confirmadas el 2026-11-24 (APR-024)
+
+| ID | Juego | Decisión confirmada |
+|---|---|---|
+| D-31 | Farsante Scrum | Pausa de 20 s entre rondas o «Continuar» del anfitrión |
+| D-32 | Farsante Scrum | Cada ganador de una ronda suma 1 punto |
+| D-33 | Farsante Scrum | Configuración al crear la sala y editable en la sala de espera |
+| D-02 (Millonario) | Millonario Ágil | Escalera Fibonacci y +1 punto por acierto del público |
+| D-03 (Millonario) | Millonario Ágil | Rotación de la silla caliente |
+| D-05 (Millonario) | Millonario Ágil | El tiempo agotado cuenta como fallo |
+| D-07 (Millonario) | Millonario Ágil | Solo los tres comodines clásicos |
+| D-09 (Millonario) | Millonario Ágil | Cuenta atrás común de 3 s en el dedo más rápido |
+| D-11 (Millonario) | Millonario Ágil | Solo se sienta quien ordena bien; sin aciertos elegibles se repite con otra pregunta |
+
+Pendiente: D-04 (revisión humana del banco de preguntas), D-06, D-08 y D-10 del prompt maestro de Millonario Ágil.

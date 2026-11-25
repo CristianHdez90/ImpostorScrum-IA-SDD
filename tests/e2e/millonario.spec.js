@@ -2,6 +2,9 @@
 
 /** Millonario Ágil en el navegador con 3 sesiones independientes y el menú de juegos. */
 const { test, expect } = require('@playwright/test');
+const bank = require('../../lib/millonario/bank');
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const BASE = 'http://127.0.0.1:4173';
 const heading = (page, name) => page.getByRole('heading', { level: 1, name });
@@ -16,11 +19,19 @@ async function join(browser, code, name) {
   return { context, page };
 }
 
-/** Cada jugador ordena los elementos tal como aparecen (puede acertar o no). */
-async function playFastest(pages) {
+/**
+ * Dedo más rápido: `winner` ordena bien y los demás al revés (D-11: solo se sienta quien acierta).
+ * El orden correcto no llega al navegador; la prueba lo toma del banco del servidor.
+ */
+async function playFastest(pages, winner = pages[0]) {
   for (const p of pages) {
-    await expect(p.locator('#mill-fastest-play')).toBeVisible({ timeout: 15_000 }); // hasta 6 s de resultado + 3 s de cuenta atrás
-    for (let i = 0; i < 4; i += 1) await p.locator('#mill-order-items button:not([disabled])').first().click();
+    await expect(p.locator('#mill-fastest-play')).toBeVisible({ timeout: 15_000 }); // incluye la cuenta atrás
+    const prompt = await p.locator('#mill-fastest-prompt').innerText();
+    const ordering = bank.getBank('mixto').ordering.find((o) => o.prompt === prompt);
+    const sequence = p === winner ? ordering.items : [...ordering.items].reverse();
+    for (const item of sequence) {
+      await p.getByRole('button', { name: new RegExp(`^Elegir ${escapeRe(item)} como`) }).click();
+    }
     await p.getByRole('button', { name: 'Confirmar orden' }).click();
     // El último en enviar cierra la prueba: entonces ya se ve el resultado.
     await expect.poll(async () => (await p.locator('#mill-fastest-sent').isVisible()) || (await p.locator('#mill-fastest-result').isVisible()), { timeout: 4_000 }).toBe(true);
@@ -28,7 +39,7 @@ async function playFastest(pages) {
 }
 
 test('menú de juegos: elegir Millonario, configurar y jugar una ronda hasta el podio', async ({ page, browser }) => {
-  test.setTimeout(60_000); // incluye una posible segunda prueba de velocidad
+  test.setTimeout(60_000); // tres navegadores y una ronda completa
   await page.goto(`${BASE}/`);
   await expect(heading(page, 'Elige un juego')).toBeVisible();
   await page.getByRole('button', { name: 'Jugar a Millonario Ágil' }).click();
@@ -64,9 +75,8 @@ test('menú de juegos: elegir Millonario, configurar y jugar una ronda hasta el 
   for (const p of pages) await expect(heading(p, 'Dedo más rápido')).toBeVisible({ timeout: 4_000 });
 
   await playFastest(pages);
-  // Si nadie acertó hay una segunda oportunidad y luego pasa quien más posiciones acertó.
+  await expect(page.locator('#mill-fr-headline')).toHaveText('¡Pasas a la silla caliente!');
   await expect(page.locator('#mill-fastest-result')).toBeVisible({ timeout: 4_000 });
-  if ((await page.locator('#mill-fr-headline').innerText()).includes('Nadie acertó')) await playFastest(pages);
   for (const p of pages) await expect(heading(p, 'Silla caliente')).toBeVisible({ timeout: 12_000 });
 
   const findContestant = async () => {
@@ -104,6 +114,64 @@ test('menú de juegos: elegir Millonario, configurar y jugar una ronda hasta el 
   }
   await page.getByRole('button', { name: 'Jugar otra serie' }).click();
   for (const p of pages) await expect(heading(p, 'Sala de espera')).toBeVisible({ timeout: 4_000 });
+  await luis.context.close();
+  await eva.context.close();
+});
+
+test('llamada a un compañero: el llamado elige, comenta y envía; solo el concursante ve la sugerencia', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await page.goto(`${BASE}/?juego=millonario`);
+  await page.locator('#create-name').fill('Ana');
+  await page.locator('#mcreate-ladder').selectOption('5');
+  await page.locator('#mcreate-rounds').selectOption('1');
+  await page.getByRole('button', { name: 'Crear sala' }).click();
+  await expect(heading(page, 'Sala de espera')).toBeVisible();
+  const code = await page.locator('#room-code').getAttribute('data-code');
+  const luis = await join(browser, code, 'Luis');
+  const eva = await join(browser, code, 'Eva');
+  const pages = [page, luis.page, eva.page];
+  await expect(page.getByRole('button', { name: 'Iniciar partida' })).toBeEnabled({ timeout: 4_000 });
+  await page.getByRole('button', { name: 'Iniciar partida' }).click();
+  await playFastest(pages);
+  await expect(page.locator('#mill-fastest-result')).toBeVisible({ timeout: 4_000 });
+  for (const p of pages) await expect(heading(p, 'Silla caliente')).toBeVisible({ timeout: 12_000 });
+
+  const findContestant = async () => {
+    for (let i = 0; i < pages.length; i += 1) if (await pages[i].locator('#mill-contestant-actions').isVisible()) return i;
+    return -1;
+  };
+  await expect.poll(findContestant, { timeout: 4_000 }).toBeGreaterThan(-1);
+  const contestant = pages[await findContestant()];
+  const others = pages.filter((p) => p !== contestant);
+  const friend = others[0];
+  const friendName = await friend.locator('#identity-name').innerText();
+
+  // El concursante llama a un compañero.
+  await contestant.getByRole('button', { name: 'Llamar a un compañero' }).click();
+  await contestant.getByLabel('¿A quién llamas?').selectOption({ label: friendName });
+  await contestant.getByRole('button', { name: 'Llamar', exact: true }).click();
+  await expect(contestant.locator('#mill-q-lifeline')).toContainText(`Llamaste a ${friendName}`, { timeout: 4_000 });
+
+  // El llamado ve el formulario; el botón se habilita al elegir una opción.
+  await expect(friend.locator('#mill-friend-form')).toBeVisible({ timeout: 4_000 });
+  await expect(friend.locator('#mill-q-lifeline')).toContainText('te llamó');
+  const send = friend.getByRole('button', { name: 'Enviar sugerencia' });
+  await expect(send).toBeDisabled();
+  await friend.locator('#mill-q-options .answer').nth(1).click();
+  await expect(send).toBeEnabled({ timeout: 4_000 });
+  await expect(friend.locator('#mill-friend-help')).toHaveText('Vas a sugerir la B.');
+  await friend.getByLabel('Comentario para quien te llamó (opcional)').fill('Lo vimos en la retro');
+  await send.click();
+
+  // Vuelve la pregunta; solo el concursante ve la sugerencia y el comentario.
+  await expect(friend.locator('#mill-friend-form')).toBeHidden({ timeout: 4_000 });
+  await expect(contestant.locator('#mill-friend-suggestion')).toHaveText(`${friendName} sugiere la B: «Lo vimos en la retro»`, { timeout: 4_000 });
+  await expect(contestant.locator('#mill-q-lifeline')).toBeHidden();
+  await expect(contestant.getByRole('button', { name: 'Llamar a un compañero' })).toBeDisabled();
+  for (const p of others) {
+    await expect(p.locator('#mill-friend-suggestion')).toBeHidden();
+    await expect(p.locator('body')).not.toContainText('Lo vimos en la retro');
+  }
   await luis.context.close();
   await eva.context.close();
 });

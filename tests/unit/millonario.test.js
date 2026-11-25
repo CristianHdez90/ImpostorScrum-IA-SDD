@@ -105,21 +105,39 @@ test('dedo más rápido: cuenta atrás, tiempo del servidor, una sola respuesta 
   assert.equal(project(doc2, 'p_0').fastest.result.winnerName, 'Luis');
 });
 
-test('dedo más rápido: si nadie acierta se repite una vez y luego gana quien más posiciones acertó', () => {
+test('D-11 solo se sienta quien ordena bien: sin aciertos se repite con otra pregunta hasta que alguien acierte', () => {
   const doc = room();
   m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
   m.advance(doc, doc.game.phaseEndsAt, first); // nadie respondió
-  assert.equal(doc.phase, 'fastestResult');
   assert.equal(doc.game.fastest.result.repeat, true);
   m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.phase, 'fastest');
-  assert.equal(doc.game.fastest.attempt, 2);
-  const f = doc.game.fastest;
+  assert.deepEqual([doc.phase, doc.game.fastest.attempt], ['fastest', 2]);
+  // Intento 2: Luis acierta 2 de 4 posiciones. No basta: se repite otra vez.
+  let f = doc.game.fastest;
   const twoRight = [f.correct[0], f.correct[1], f.correct[3], f.correct[2]];
   m.submitOrder(doc, { actorId: 'p_1', gameId: doc.game.gameId, order: twoRight, now: f.startsAt + 800 });
   m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.fastest.result.winnerId, 'p_1');
-  assert.equal(doc.game.fastest.result.winnerByRule, true);
+  assert.equal(doc.game.fastest.result.winnerId, null);
+  assert.equal(doc.game.fastest.result.repeat, true);
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.equal(doc.game.fastest.attempt, 3);
+  // Intento 3: Eva acierta y se sienta.
+  f = doc.game.fastest;
+  m.submitOrder(doc, { actorId: 'p_2', gameId: doc.game.gameId, order: f.correct, now: f.startsAt + 1500 });
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.equal(doc.game.fastest.result.winnerId, 'p_2');
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.equal(doc.game.ladder.contestantId, 'p_2');
+});
+
+test('D-11 con rotación: si solo acierta quien ya se sentó, se repite', () => {
+  const doc = room();
+  m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
+  doc.series.seated = ['p_0'];
+  const f = doc.game.fastest;
+  m.submitOrder(doc, { actorId: 'p_0', gameId: doc.game.gameId, order: f.correct, now: f.startsAt + 400 });
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.deepEqual([doc.game.fastest.result.repeat, doc.game.fastest.result.seatedOnlyCorrect], [true, true]);
 });
 
 test('escalera: acierto, seguro, fallo con el seguro, y nadie ve la respuesta antes de tiempo', () => {
