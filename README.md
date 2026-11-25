@@ -1,6 +1,9 @@
-# Farsante Scrum
+# Juegos Ágiles: Farsante Scrum y Millonario Ágil
 
-Juego web multijugador para retrospectivas de equipo. El MVP completo está implementado (SPEC-FEAT-001…008): salas con código, enlace y QR; grupos de palabras editables; roles secretos; pistas por turnos; debate; votación secreta con cuórum; adivinanza del impostor; resultado con reflexión Scrum; reinicio, salida y `/health`.
+Juegos web multijugador para retrospectivas de equipo, de 3 a 12 participantes y sin registro. La portada es un menú para elegir el juego; las salas, la invitación (código, enlace y QR), la sesión y la sincronización son comunes.
+
+- **Farsante Scrum** (SPEC-FEAT-001…010): grupos de palabras editables, roles secretos, pistas por turnos, debate, votación secreta con cuórum, adivinanza del impostor, reflexión Scrum, rondas con podio.
+- **Millonario Ágil** (SPEC-FEAT-011): dedo más rápido para elegir quién va a la silla caliente, escalera de preguntas sobre Scrum, agilidad, QA, DevOps e IA con dos seguros, comodines 50:50, consulta al público y llamada a un compañero, predicciones del público con puntos, rondas con podio.
 
 - Gobernanza y diseño: [`docs/README.md`](docs/README.md) · Constitución 1.0.0 ratificada · [SPEC-FEAT-001](docs/specs/SPEC-FEAT-001-salas-e-invitaciones.md)
 - Stack (ADR-0001): HTML/CSS/JavaScript sin framework, Node.js 22+, Upstash Redis REST con `fetch` nativo, Vercel.
@@ -36,6 +39,10 @@ Al crear la sala (y después, en la sala de espera, solo el anfitrión) se elige
 - **Rondas:** de 1 a 10. Cada ronda es una partida completa con nueva palabra e impostor; entre rondas hay una pausa de 20 s o el anfitrión pulsa «Continuar». Cada ganador suma 1 punto y al final se muestra un podio.
 - **Tiempo por turno:** 30, 45, 60, 90 o 120 s.
 - **Tiempo de votación:** 45, 60, 75, 90 o 120 s.
+
+### Millonario Ágil
+
+Al crear la sala (y en la sala de espera, solo el anfitrión) se eligen el **banco de preguntas** (Mixto, Scrum, Agilidad y Kanban, QA y pruebas, DevOps, IA para equipos), las **rondas** (1–12), las **preguntas por escalera** (5, 10 o 15) y el **tiempo por pregunta** (progresivo 20/30/45 s o fijo). La aplicación no deja elegir más rondas de las que el banco cubre sin repetir preguntas. Los bancos están en `lib/millonario/bank.js` (solo servidor) y deben revisarse antes de usarlos en producción.
 
 ## Recursos de terceros
 
@@ -73,8 +80,9 @@ En Vercel, si faltan las variables de Redis la API responde `503`: nunca usa mem
 ```text
 api/index.js          Entrada de Vercel Functions
 server.js             Servidor local (estáticos, API, SSE)
-lib/                  Reglas, sesión, proyección, HTTP y almacenes
-public/               Interfaz (index.html, app.js, styles.css, word-themes.js)
+lib/                  Reglas, sesión, proyección, HTTP y almacenes (Farsante Scrum)
+lib/millonario/       Banco de preguntas, reglas y proyección de Millonario Ágil
+public/               Interfaz (index.html, app.js, millonario.js, styles.css, word-themes.js)
 scripts/build.js      Copia del QR y comprobación de sintaxis
 tests/                unit · integration · e2e
 docs/                 Gobernanza, SPECS, ADR, UX, QA, seguridad y operación

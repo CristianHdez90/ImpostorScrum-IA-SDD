@@ -72,3 +72,16 @@
 | Revisión visual | Capturas de inicio, sala de espera, carta, pistas con la mesa, pausa entre rondas y podio (escritorio y móvil) | Revisadas; se corrigieron alineaciones, colores de avatar y espaciado | Igual |
 | Corrección encontrada | La portada mostraba «Retro», que es palabra del grupo Scrum: el impostor la veía en la página. Se cambió por «?» | Corregido | — |
 | No ejecutado | CI de GitHub, Preview/Production, lector de pantalla y contraste medido | PENDIENTE | Requiere a CristianDev y G6 |
+
+## Evidencia SPEC-FEAT-011: menú y Millonario Ágil (2026-11-24, sin desplegar)
+
+| ID | Requisito | Prueba | Resultado |
+|---|---|---|---|
+| T-027 | Banco válido, solo en el servidor, escalera y seguros | `tests/unit/millonario.test.js` (banco, opciones públicas) | Verde |
+| T-028 | Dedo más rápido: tiempo del servidor, una respuesta, repetición, rotación | `tests/unit/millonario.test.js` | Verde |
+| T-029 | Escalera, retirada, tiempo agotado, sin respuesta antes de revelar | `tests/unit/millonario.test.js`, `tests/integration/api-millonario.test.js` | Verde |
+| T-030 | Comodines, pausa del reloj, llamada privada, puntos del público | `tests/unit/millonario.test.js` | Verde |
+| T-031 | Serie, «Continuar», podio, reinicio, acciones de otra ronda (`STALE_GAME`) | `tests/unit/millonario.test.js`, API | Verde |
+| T-032 | Menú, configuración, ronda completa en 3 navegadores hasta el podio | `tests/e2e/millonario.spec.js` (escritorio y móvil) | Verde |
+
+Totales: `npm test` **109/109**; E2E **54/54**; `npm run check` 25/25; lint sin errores. Entorno en la nube de la sesión, Chrome del sistema. No ejecutado: CI de GitHub, Preview y Production, lector de pantalla, contraste medido y revisión editorial de las preguntas.

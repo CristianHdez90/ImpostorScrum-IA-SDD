@@ -64,7 +64,7 @@ async function playRound(players, host) {
 }
 
 test('configuración al crear y en la sala de espera; serie de 2 rondas con «Continuar» y podio', async ({ page, browser }) => {
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/?juego=farsante`);
   await page.locator('#create-name').fill('Ana');
   await page.locator('#create-rounds').selectOption('2');
   await page.locator('#create-turn').selectOption('90');
@@ -121,7 +121,7 @@ test('configuración al crear y en la sala de espera; serie de 2 rondas con «Co
 });
 
 test('cada participante ve su propio nombre en la sala y en la partida', async ({ page, browser }) => {
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/?juego=farsante`);
   await page.locator('#create-name').fill('Ana');
   await page.getByRole('button', { name: 'Crear sala' }).click();
   await expect(heading(page, 'Sala de espera')).toBeVisible();
@@ -140,7 +140,7 @@ test('cada participante ve su propio nombre en la sala y en la partida', async (
 });
 
 test('RF-001.22 el anfitrión quita a un participante con confirmación; la persona quitada lo ve explicado', async ({ page, browser }) => {
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/?juego=farsante`);
   await page.locator('#create-name').fill('Ana');
   await page.getByRole('button', { name: 'Crear sala' }).click();
   await expect(heading(page, 'Sala de espera')).toBeVisible();

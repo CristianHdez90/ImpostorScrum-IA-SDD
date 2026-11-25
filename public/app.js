@@ -23,7 +23,9 @@
     roles: 'i-card', clues: 'i-chat', discussion: 'i-users', vote: 'i-vote',
     reveal: 'i-eye', guess: 'i-question', finished: 'i-trophy',
   };
-  var TURN_STATE_LABELS = { current: 'En turno', done: 'Pista dada', skipped: 'Sin pista', pending: 'Esperando' };
+  var TURN_STATE_LABELS = { current: 'En turno', done: 'Pista dada', skipped: 'Sin pista', pending: 'Esperando', hotseat: 'En la silla', friend: 'En llamada' };
+  var GAME_NAMES = { farsante: 'Farsante Scrum', millonario: 'Millonario Ágil' };
+  var Mill = window.MillonarioUI;
   var AVATAR_TONES = 6;
   var PHASE_LABELS = {
     roles: 'Preparación', clues: 'Pistas', discussion: 'Debate', vote: 'Votación',
@@ -80,6 +82,7 @@
     seriesAnnounced: null,
     kickTarget: null, // participante que el anfitrión está por quitar (confirmación)
     cardSeen: false, // la carta se abrió al menos una vez en esta partida
+    selectedGame: 'farsante', // juego elegido en el menú para crear una sala
   };
 
   /* ---------- Utilidades ---------- */
@@ -201,8 +204,28 @@
 
   /* ---------- Vistas ---------- */
 
-  var VIEWS = ['home', 'invite', 'lobby', 'roles', 'clues', 'discussion', 'vote', 'reveal', 'guess', 'finished', 'fatal'];
-  var ROOM_VIEWS = ['lobby', 'roles', 'clues', 'discussion', 'vote', 'reveal', 'guess', 'finished'];
+  var VIEWS = ['home', 'create', 'invite', 'lobby', 'roles', 'clues', 'discussion', 'vote', 'reveal', 'guess', 'finished', 'mill', 'fatal'];
+  var ROOM_VIEWS = ['lobby', 'roles', 'clues', 'discussion', 'vote', 'reveal', 'guess', 'finished', 'mill'];
+
+  function isMill(dto) {
+    return Boolean(dto) && dto.gameType === 'millonario';
+  }
+
+  /** Vista según el juego y la fase: Millonario usa una sola vista para sus fases. */
+  function viewFor(dto) {
+    if (isMill(dto)) return dto.phase === 'lobby' ? 'lobby' : 'mill';
+    return viewForPhase(dto.phase);
+  }
+
+  /** Menú: muestra la creación de sala del juego elegido. */
+  function selectGame(game, focusTitle) {
+    state.selectedGame = game === 'millonario' ? 'millonario' : 'farsante';
+    var nodes = document.querySelectorAll('[data-game-only]');
+    for (var i = 0; i < nodes.length; i += 1) nodes[i].hidden = nodes[i].getAttribute('data-game-only') !== state.selectedGame;
+    if (window.history && window.history.replaceState) window.history.replaceState(null, '', '/?juego=' + state.selectedGame);
+    setFormAlert('create-error', null);
+    showView('create', focusTitle);
+  }
 
   function showView(name, focusTitle) {
     VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
@@ -210,7 +233,7 @@
     $('connection').hidden = !inRoom;
     $('identity').hidden = !inRoom || !$('identity-name').textContent;
     if (!inRoom) {
-      ['host-controls', 'secret-panel', 'clues-panel', 'phase-bar', 'table-panel', 'room-chip'].forEach(function (id) { $(id).hidden = true; });
+      ['host-controls', 'secret-panel', 'clues-panel', 'phase-bar', 'table-panel', 'room-chip', 'mill-ladder-panel'].forEach(function (id) { $(id).hidden = true; });
       setFormAlert('action-error', null);
     }
     if (focusTitle !== false) {
@@ -291,7 +314,10 @@
     var name = validateNameField('create-name');
     if (!name) { $('create-name').focus(); return; }
     setBusy(form, true);
-    request('POST', '/api/create', { name: name, groupId: $('create-group').value, settings: readSettings('create') })
+    var body = state.selectedGame === 'millonario'
+      ? { name: name, gameType: 'millonario', settings: Mill.readCreateSettings() }
+      : { name: name, gameType: 'farsante', groupId: $('create-group').value, settings: readSettings('create') };
+    request('POST', '/api/create', body)
       .then(function (r) {
         if (r.ok && r.data) {
           enterRoom(r.data);
@@ -355,7 +381,7 @@
     if (window.history && window.history.replaceState) window.history.replaceState(null, '', '/?sala=' + dto.code);
     setConnection(true);
     applyRoom(dto);
-    showView(viewForPhase(dto.phase));
+    showView(viewFor(dto));
     renderPanels(dto);
     startSync(dto.sync && dto.sync.mode);
   }
@@ -435,21 +461,27 @@
     state.deadline = dto.deadline;
 
     renderLobby(dto);
-    renderRoles(dto);
-    renderClues(dto);
-    renderDiscussion(dto);
-    renderVote(dto);
-    renderReveal(dto);
-    renderGuess(dto);
-    renderFinished(dto);
+    if (isMill(dto)) {
+      Mill.render(dto);
+    } else {
+      renderRoles(dto);
+      renderClues(dto);
+      renderDiscussion(dto);
+      renderVote(dto);
+      renderReveal(dto);
+      renderGuess(dto);
+      renderFinished(dto);
+    }
     updateTimer();
 
     var previous = state.phase;
     state.phase = dto.phase;
     if (previous !== null && previous !== dto.phase) {
       setFormAlert('action-error', null);
-      showView(viewForPhase(dto.phase));
-      announce(PHASE_MESSAGES[dto.phase]);
+      var nextView = viewFor(dto);
+      // En Millonario las fases comparten vista: solo se mueve el foco al cambiar de vista.
+      showView(nextView, !(isMill(dto) && nextView === 'mill' && previous !== 'lobby') ? undefined : false);
+      announce(isMill(dto) ? Mill.phaseMessage(dto) : PHASE_MESSAGES[dto.phase]);
       if (dto.phase === 'clues' && dto.turn && dto.turn.isMine) $('clue-text').focus();
     }
     renderPanels(dto);
@@ -459,8 +491,15 @@
 
   function renderLobby(dto) {
     $('player-count').textContent = '(' + dto.capacity.count + ' de ' + dto.capacity.max + ')';
-    $('words-label').textContent = dto.words.label;
-    $('words-count').textContent = String(dto.words.count);
+    var mill = isMill(dto);
+    $('lobby-game').textContent = GAME_NAMES[dto.gameType] || GAME_NAMES.farsante;
+    $('settings-card').hidden = mill;
+    $('words-card').hidden = mill;
+    $('mill-settings-card').hidden = !mill;
+    if (!mill) {
+      $('words-label').textContent = dto.words.label;
+      $('words-count').textContent = String(dto.words.count);
+    }
     renderPlayers(dto.players, dto.me.isHost && dto.phase === 'lobby');
     renderRequirement(dto);
     var isHost = dto.me.isHost;
@@ -468,6 +507,7 @@
     start.hidden = !isHost;
     $('waiting-host').hidden = isHost;
     start.disabled = !dto.canStart.ok || state.actionBusy;
+    if (mill) return; // la configuración de Millonario la pinta millonario.js
     renderWordsEditor(dto);
     renderSettings(dto);
   }
@@ -1138,6 +1178,8 @@
       if (p.turnState) {
         var status = el('span', 'seat-status seat-' + p.turnState);
         if (p.turnState === 'current') status.appendChild(icon('i-clock'));
+        else if (p.turnState === 'hotseat') status.appendChild(icon('i-trophy'));
+        else if (p.turnState === 'friend') status.appendChild(icon('i-phone'));
         else if (p.turnState === 'done') status.appendChild(icon('i-check'));
         status.appendChild(document.createTextNode(TURN_STATE_LABELS[p.turnState]));
         li.appendChild(status);
@@ -1150,6 +1192,7 @@
   /** Paneles compartidos: barra de fase, carta, pistas y controles del anfitrión. */
   function renderPanels(dto) {
     if (!dto || !state.code) return;
+    if (isMill(dto)) { renderMillPanels(dto); return; }
     var phase = dto.phase;
     var active = ACTIVE_PHASES.indexOf(phase) !== -1;
     $('phase-bar').hidden = !(active || phase === 'finished');
@@ -1177,6 +1220,31 @@
     }
     var showChip = (active || phase === 'finished') && Boolean(dto.code);
     $('room-chip').hidden = !showChip;
+    if ($('room-chip-code').textContent !== dto.code) $('room-chip-code').textContent = dto.code;
+    var hostActive = dto.me.isHost && active;
+    $('host-controls').hidden = !hostActive;
+    if (!hostActive) $('reset-confirm').hidden = true;
+  }
+
+  /** Paneles compartidos en Millonario: barra de fase, escalera, mesa y controles del anfitrión. */
+  function renderMillPanels(dto) {
+    var phase = dto.phase;
+    var inGame = phase !== 'lobby';
+    var active = inGame && phase !== 'finished';
+    $('phase-bar').hidden = !inGame;
+    $('phase-label').textContent = Mill.PHASE_LABELS[phase] || '';
+    if (Mill.PHASE_ICONS[phase]) $('phase-icon').setAttribute('href', '#' + Mill.PHASE_ICONS[phase]);
+    $('round-label').textContent = dto.series ? 'Ronda ' + dto.series.current + ' de ' + dto.series.total : '';
+    var lap = dto.ladder && Mill.isLadderPhase(phase) && phase !== 'roundEnd' ? 'Pregunta ' + dto.ladder.level + ' de ' + dto.ladder.size : '';
+    $('lap-label').textContent = lap;
+    $('lap-label').hidden = !lap;
+    $('timer-wrap').hidden = !dto.deadline;
+    $('secret-panel').hidden = true;
+    $('clues-panel').hidden = true;
+    $('table-panel').hidden = !inGame;
+    if (inGame) renderTable(dto);
+    $('game-layout').setAttribute('data-active', inGame ? 'true' : 'false');
+    $('room-chip').hidden = !inGame;
     if ($('room-chip-code').textContent !== dto.code) $('room-chip-code').textContent = dto.code;
     var hostActive = dto.me.isHost && active;
     $('host-controls').hidden = !hostActive;
@@ -1267,8 +1335,8 @@
         if (button) { button.removeAttribute('aria-busy'); button.disabled = false; }
         if (state.lastDto && state.code) {
           renderLobby(state.lastDto); // recalcula los botones con el último estado
-          renderRoles(state.lastDto);
-          renderVote(state.lastDto);
+          if (isMill(state.lastDto)) Mill.render(state.lastDto);
+          else { renderRoles(state.lastDto); renderVote(state.lastDto); }
         }
       });
   }
@@ -1391,7 +1459,7 @@
         setConnection(true);
         var wasPending = state.lastVersion === -1;
         applyRoom(result.dto);
-        if (wasPending) { showView(viewForPhase(result.dto.phase)); renderPanels(result.dto); }
+        if (wasPending) { showView(viewFor(result.dto)); renderPanels(result.dto); }
         if (result.dto.sync && result.dto.sync.mode === 'sse' && state.syncMode !== 'sse') { startSync('sse'); return; }
         schedulePoll(LIMITS.pollIntervalMs);
       } else if (result.kind === 'session' || result.kind === 'gone') {
@@ -1477,6 +1545,17 @@
   }
 
   function boot() {
+    Mill.init({
+      el: el, icon: icon, avatar: avatar, announce: announce, sendAction: sendAction, state: state,
+    });
+    var gameButtons = document.querySelectorAll('[data-game]');
+    for (var g = 0; g < gameButtons.length; g += 1) {
+      gameButtons[g].addEventListener('click', function (event) { selectGame(event.currentTarget.getAttribute('data-game')); });
+    }
+    bind('change-game', 'click', function () {
+      if (window.history && window.history.replaceState) window.history.replaceState(null, '', '/');
+      showView('home');
+    });
     bind('create-form', 'submit', submitCreate);
     bind('join-form', 'submit', submitJoin('join'));
     bind('invite-form', 'submit', submitJoin('invite'));
@@ -1551,6 +1630,8 @@
       return;
     }
 
+    var chosen = params.get('juego');
+    if (chosen === 'farsante' || chosen === 'millonario') { selectGame(chosen, false); return; }
     showView('home', false);
   }
 

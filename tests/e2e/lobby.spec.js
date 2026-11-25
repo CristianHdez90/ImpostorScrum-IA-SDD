@@ -13,7 +13,7 @@ const POLL_URL = 'http://127.0.0.1:4174';
 const lobbyHeading = (page) => page.getByRole('heading', { level: 1, name: 'Sala de espera' });
 
 async function createRoom(page, name = 'Ana', base = SSE_URL) {
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?juego=farsante`);
   await page.locator('#create-name').fill(name);
   await page.getByRole('button', { name: 'Crear sala' }).click();
   await expect(lobbyHeading(page)).toBeVisible();
@@ -153,7 +153,7 @@ test('RF-001.16 sesión inválida: se explica y se ofrece volver al inicio', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No pudimos abrir la sala');
   await expect(page.locator('#fatal-message')).toContainText('sesión');
   await page.getByRole('button', { name: 'Volver al inicio' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '¿Quién está fingiendo?' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Elige un juego' })).toBeVisible();
 });
 
 test('RF-001.21 invitación de otra sala: aviso sin mezclar identidades y vuelta a la sala propia', async ({ page, browser }) => {
@@ -172,7 +172,7 @@ test('RF-001.21 invitación de otra sala: aviso sin mezclar identidades y vuelta
 });
 
 test('CA-17 (parcial) crear sala solo con teclado; el foco llega al encabezado del lobby', async ({ page }) => {
-  await page.goto(`${SSE_URL}/`);
+  await page.goto(`${SSE_URL}/?juego=farsante`);
   await page.keyboard.press('Tab');
   await expect(page.locator('#create-name')).toBeFocused();
   await page.keyboard.type('Teclado');

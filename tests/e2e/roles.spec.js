@@ -10,7 +10,7 @@ const rolesHeading = (page) => page.getByRole('heading', { level: 1, name: 'Tu c
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function createRoom(page, base) {
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?juego=farsante`);
   await page.locator('#create-name').fill('Ana');
   await page.getByRole('button', { name: 'Crear sala' }).click();
   await expect(lobbyHeading(page)).toBeVisible();

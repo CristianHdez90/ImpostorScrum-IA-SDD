@@ -8,7 +8,7 @@ const POLL_URL = 'http://127.0.0.1:4174';
 const heading = (page, name) => page.getByRole('heading', { level: 1, name });
 
 async function createRoom(page, base, name = 'Ana') {
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?juego=farsante`);
   await page.locator('#create-name').fill(name);
   await page.getByRole('button', { name: 'Crear sala' }).click();
   await expect(heading(page, 'Sala de espera')).toBeVisible();
@@ -186,7 +186,7 @@ test('salir: el anfitrión sale de la sala de espera y el control pasa al siguie
   const code = await createRoom(page, SSE_URL);
   const luis = await join(browser, SSE_URL, code, 'Luis');
   await page.getByRole('button', { name: 'Salir de la sala' }).click();
-  await expect(heading(page, '¿Quién está fingiendo?')).toBeVisible();
+  await expect(heading(page, 'Elige un juego')).toBeVisible();
   await expect(luis.page.getByTestId('player')).toHaveCount(1, { timeout: 3_000 });
   await expect(luis.page.getByRole('button', { name: 'Iniciar partida' })).toBeVisible();
   await expect(luis.page.getByTestId('player')).toContainText('Anfitrión');
