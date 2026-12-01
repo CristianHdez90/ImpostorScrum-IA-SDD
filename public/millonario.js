@@ -1,54 +1,53 @@
 /*
- * Millonario Ágil — interfaz del juego (prompt maestro §12).
- * La sala, la sesión, el QR, la sincronización y la mesa son los de Farsante
- * Scrum (`app.js`); este módulo solo pinta las fases propias del juego.
- * No contiene preguntas ni respuestas: llegan del servidor cuando corresponde.
+ * Millonario Ágil — interfaz (SPEC-FEAT-012).
+ * El anfitrión presenta: su pantalla es la principal (proyectable) con la consola.
+ * Los participantes juegan desde el móvil. La sala, la sesión, el QR y la
+ * sincronización son los compartidos (`app.js`). Este archivo no contiene
+ * preguntas ni respuestas: llegan del servidor cuando corresponde.
  */
 (function () {
   'use strict';
 
   // Opciones públicas de configuración. Una prueba verifica que coincidan con el servidor.
-  var OPTIONS = Object.freeze({"banks":[{"id":"mixto","label":"Mixto","count":90,"capacity":{"5":15,"10":7,"15":6}},{"id":"scrum","label":"Scrum","count":18,"capacity":{"5":3,"10":1,"15":1}},{"id":"agil","label":"Agilidad y Kanban","count":18,"capacity":{"5":3,"10":1,"15":1}},{"id":"qa","label":"QA y pruebas","count":18,"capacity":{"5":3,"10":1,"15":1}},{"id":"devops","label":"DevOps","count":18,"capacity":{"5":3,"10":1,"15":1}},{"id":"ia","label":"IA para equipos","count":18,"capacity":{"5":3,"10":1,"15":1}}],"rounds":[1,2,3,4,5,6,7,8,9,10,11,12],"ladder":[5,10,15],"questionSeconds":[0,30,45,60],"defaults":{"bank":"mixto","rounds":3,"ladder":10,"questionSeconds":0},"friendCommentMax":120});
+  var OPTIONS = Object.freeze({"categories":[{"id":"musica","label":"Música","group":"cultura","count":50},{"id":"geografia","label":"Geografía","group":"cultura","count":50},{"id":"peliculas","label":"Películas taquilleras","group":"cultura","count":50},{"id":"historia","label":"Historia","group":"cultura","count":50},{"id":"scrum","label":"Scrum","group":"agil","count":18},{"id":"agil","label":"Agilidad y Kanban","group":"agil","count":18},{"id":"qa","label":"QA y pruebas","group":"agil","count":18},{"id":"devops","label":"DevOps","group":"agil","count":18},{"id":"ia","label":"IA para equipos","group":"agil","count":18}],"ladder":[5,10,15],"questionSeconds":[20,30,45,60],"defaults":{"categories":["musica","geografia","peliculas","historia"],"ladder":10,"questionSeconds":30},"maxPlayers":50});
 
   var LETTERS = ['A', 'B', 'C', 'D'];
-  var PHASE_LABELS = {
-    fastest: 'Dedo más rápido', fastestResult: 'Clasificación', question: 'Pregunta',
-    lifeline: 'Comodín', reveal: 'Respuesta', roundEnd: 'Fin de ronda', finished: 'Final',
-  };
-  var PHASE_ICONS = {
-    fastest: 'i-bolt', fastestResult: 'i-bolt', question: 'i-question', lifeline: 'i-users',
-    reveal: 'i-eye', roundEnd: 'i-trophy', finished: 'i-trophy',
-  };
+  var PHASE_LABELS = { selecting: 'Sorteo', intro: 'Concursante', question: 'Pregunta', lifeline: 'Comodín', answer: 'Respuesta', finished: 'Final' };
+  var PHASE_ICONS = { selecting: 'i-users', intro: 'i-trophy', question: 'i-question', lifeline: 'i-users', answer: 'i-eye', finished: 'i-trophy' };
+  var REASONS = { wrong: 'Respuesta incorrecta', timeout: 'Se acabó el tiempo', complete: 'Completó la escalera', forced: 'Cambio de concursante', finished: 'Fin de la partida' };
 
   var shell = null;
+  var Sounds = window.GameSounds;
   var $ = function (id) { return document.getElementById(id); };
   var ui = {
-    optionKeys: {}, // por contenedor de opciones
+    optionKeys: {},
     selectionKey: '',
-    selection: null, // selección local del concursante (editable hasta confirmar)
-    picked: [], // orden que va armando cada participante en el dedo más rápido
-    fastestKey: '',
+    selection: null,
     settingsSaved: null,
     settingsDirty: false,
     ticker: null,
+    roller: null,
+    last: { phase: null, gameId: null, questionKey: '', answerKey: '', players: 0, paused: false, finished: '' },
+    warned10: '',
+    lastUrgent: -1,
+    pendingConfirm: null,
     podiumKey: '',
-    announcedReveal: '',
+    reveal: { key: '', until: 0, timer: null },
   };
 
   function el(tag, className, text) { return shell.el(tag, className, text); }
   function points(n) { return n === 1 ? '1 punto' : n + ' puntos'; }
+  function hits(n) { return n === 1 ? '1 acierto' : n + ' aciertos'; }
   function serverNow() { return Date.now() + shell.state.clockOffset; }
-
-  /* ---------- Configuración (crear y sala de espera) ---------- */
-
-  function bankById(id) {
-    for (var i = 0; i < OPTIONS.banks.length; i += 1) if (OPTIONS.banks[i].id === id) return OPTIONS.banks[i];
-    return OPTIONS.banks[0];
+  function seconds(ms) { return (ms / 1000).toFixed(1).replace('.', ',') + ' s'; }
+  function clock(at) {
+    var d = new Date(at);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
 
-  function timeText(seconds) {
-    return seconds === 0 ? 'Progresivo (20, 30 y 45 s)' : seconds + ' segundos';
-  }
+  /* ---------- Configuración ---------- */
+
+  function timeText(n) { return n + ' segundos'; }
 
   function fillSelect(select, items, value) {
     if (select.options.length === 0) {
@@ -61,206 +60,214 @@
     select.value = String(value);
   }
 
-  function fillSettingsForm(prefix, settings) {
-    fillSelect($(prefix + '-bank'), OPTIONS.banks.map(function (b) { return { value: b.id, label: b.label + ' (' + b.count + ' preguntas)' }; }), settings.bank);
-    fillSelect($(prefix + '-ladder'), OPTIONS.ladder.map(function (n) { return { value: n, label: n + ' preguntas' }; }), settings.ladder);
-    fillSelect($(prefix + '-rounds'), OPTIONS.rounds.map(function (n) { return { value: n, label: n === 1 ? '1 ronda' : n + ' rondas' }; }), settings.rounds);
-    fillSelect($(prefix + '-qtime'), OPTIONS.questionSeconds.map(function (n) { return { value: n, label: timeText(n) }; }), settings.questionSeconds);
-    updateCapacity(prefix);
+  function fillCategories(container, selected) {
+    if (container.children.length === 0) {
+      [['cultura', 'Cultura general'], ['agil', 'Temas ágiles']].forEach(function (group) {
+        var box = el('div', 'category-group');
+        box.appendChild(el('p', 'category-group-title', group[1]));
+        OPTIONS.categories.filter(function (c) { return c.group === group[0]; }).forEach(function (c) {
+          var label = el('label', 'category-option');
+          var input = document.createElement('input');
+          input.type = 'checkbox';
+          input.value = c.id;
+          label.appendChild(input);
+          label.appendChild(el('span', null, c.label + ' (' + c.count + ')'));
+          box.appendChild(label);
+        });
+        container.appendChild(box);
+      });
+    }
+    var inputs = container.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i += 1) inputs[i].checked = selected.indexOf(inputs[i].value) !== -1;
+  }
+
+  function fillSettingsForm(prefix, s) {
+    fillCategories($(prefix + '-categories'), s.categories);
+    fillSelect($(prefix + '-ladder'), OPTIONS.ladder.map(function (n) { return { value: n, label: n + ' preguntas' }; }), s.ladder);
+    fillSelect($(prefix + '-qtime'), OPTIONS.questionSeconds.map(function (n) { return { value: n, label: timeText(n) }; }), s.questionSeconds);
   }
 
   function readSettingsForm(prefix) {
-    return {
-      bank: $(prefix + '-bank').value,
-      rounds: Number($(prefix + '-rounds').value),
-      ladder: Number($(prefix + '-ladder').value),
-      questionSeconds: Number($(prefix + '-qtime').value),
-    };
+    var inputs = $(prefix + '-categories').querySelectorAll('input:checked');
+    var categories = [];
+    for (var i = 0; i < inputs.length; i += 1) categories.push(inputs[i].value);
+    return { categories: categories, ladder: Number($(prefix + '-ladder').value), questionSeconds: Number($(prefix + '-qtime').value) };
   }
 
-  /** Deshabilita las rondas que el banco no alcanza a cubrir sin repetir preguntas. */
-  function updateCapacity(prefix) {
-    var s = readSettingsForm(prefix);
-    var max = Math.min(12, bankById(s.bank).capacity[String(s.ladder)] || 0);
-    var select = $(prefix + '-rounds');
-    for (var i = 0; i < select.options.length; i += 1) select.options[i].disabled = Number(select.options[i].value) > max;
-    if (Number(select.value) > max) select.value = String(Math.max(1, max));
-    $(prefix + '-capacity').textContent = 'Con este banco y escaleras de ' + s.ladder + ' preguntas alcanzan hasta '
-      + (max === 1 ? '1 ronda' : max + ' rondas') + ' sin repetir preguntas.';
+  function labelOf(id) {
+    for (var i = 0; i < OPTIONS.categories.length; i += 1) if (OPTIONS.categories[i].id === id) return OPTIONS.categories[i].label;
+    return id;
   }
 
   function settingsSummary(s) {
-    return bankById(s.bank).label + ' · ' + (s.rounds === 1 ? '1 ronda' : s.rounds + ' rondas') + ' · escaleras de '
-      + s.ladder + ' preguntas · tiempo: ' + timeText(s.questionSeconds).toLowerCase() + '.';
+    return s.categories.map(labelOf).join(', ') + ' · hasta ' + s.ladder + ' preguntas por concursante · ' + s.questionSeconds + ' s por pregunta.';
   }
 
   function renderLobby(dto) {
-    var s = dto.settings;
-    $('mset-summary').textContent = settingsSummary(s);
+    $('mset-summary').textContent = settingsSummary(dto.settings);
     var editable = dto.me.isHost && dto.phase === 'lobby';
     $('mset-form').hidden = !editable;
     if (!editable) { ui.settingsSaved = null; ui.settingsDirty = false; return; }
-    var key = JSON.stringify(s);
-    if (ui.settingsSaved === null || (key !== ui.settingsSaved && !ui.settingsDirty)) fillSettingsForm('mset', s);
+    var key = JSON.stringify(dto.settings);
+    if (ui.settingsSaved === null || (key !== ui.settingsSaved && !ui.settingsDirty)) fillSettingsForm('mset', dto.settings);
     ui.settingsSaved = key;
+    // Sonido de bienvenida en la pantalla del anfitrión cuando entra alguien.
+    var count = dto.capacity.count;
+    if (count > ui.last.players && ui.last.players > 0) Sounds.play('welcome');
+    ui.last.players = count;
   }
 
-  function setDirty(dirty) {
-    ui.settingsDirty = dirty;
-    $('mset-draft').hidden = !dirty;
-  }
+  /* ---------- Paneles laterales: ranking e historial ---------- */
 
-  /* ---------- Escalera (panel lateral) ---------- */
-
-  function renderLadderPanel(dto) {
-    var panel = $('mill-ladder-panel');
-    var l = dto.ladder;
-    panel.hidden = !l;
-    if (!l) return;
-    $('mill-ladder-who').textContent = l.isMine ? 'Tú estás en la silla caliente' : l.contestantName + ' está en la silla caliente';
-    var list = $('mill-ladder');
-    var key = JSON.stringify([l.level, l.size, l.banked, dto.phase, dto.reveal && dto.reveal.result]);
-    if (list.getAttribute('data-key') === key) return;
-    list.setAttribute('data-key', key);
-    list.textContent = '';
-    for (var level = l.size; level >= 1; level -= 1) {
-      var passed = level < l.level || (level === l.level && Boolean(dto.reveal) && dto.reveal.result === 'correct');
-      var li = el('li', 'rung' + (level === l.level ? ' is-current' : '') + (passed ? ' is-passed' : '') + (l.safe.indexOf(level) !== -1 ? ' is-safe' : ''));
-      if (level === l.level) li.setAttribute('aria-current', 'step');
-      li.appendChild(el('span', 'rung-level', String(level)));
-      li.appendChild(el('span', 'rung-points', points(l.values[level - 1])));
-      if (l.safe.indexOf(level) !== -1) li.appendChild(el('span', 'rung-safe', 'Seguro'));
-      list.appendChild(li);
-    }
-    var used = l.lifelines;
-    $('mill-ladder-lifelines').textContent = 'Comodines: '
-      + ['50:50' + (used.fifty ? ' (usado)' : ''), 'Público' + (used.audience ? ' (usado)' : ''), 'Llamada' + (used.friend ? ' (usada)' : '')].join(', ') + '.';
-  }
-
-  /* ---------- Dedo más rápido ---------- */
-
-  function renderFastest(dto) {
-    var f = dto.fastest;
-    var box = $('mill-fastest');
-    box.hidden = dto.phase !== 'fastest';
-    if (box.hidden) return;
-    var started = serverNow() >= f.startsAt;
-    var key = dto.gameId + ':' + f.attempt;
-    if (ui.fastestKey !== key) {
-      ui.fastestKey = key;
-      ui.picked = [];
-    }
-    $('mill-fastest-attempt').hidden = f.attempt === 1;
-    $('mill-countdown').hidden = started;
-    $('mill-fastest-play').hidden = !started || f.submitted;
-    $('mill-fastest-sent').hidden = !f.submitted;
-    $('mill-fastest-progress').textContent = f.answered + ' de ' + f.total + ' ya enviaron su orden.';
-    if (!started) {
-      $('mill-countdown-num').textContent = String(Math.max(1, Math.ceil((f.startsAt - serverNow()) / 1000)));
-      return;
-    }
-    if (f.submitted) {
-      $('mill-fastest-sent').textContent = 'Orden enviado: ' + f.myOrder.map(function (i) { return f.items[i]; }).join(' → ') + '. Esperando a los demás…';
-      return;
-    }
-    $('mill-fastest-prompt').textContent = f.prompt;
-    renderOrderPicker(f);
-  }
-
-  function renderOrderPicker(f) {
-    var items = $('mill-order-items');
-    var picked = $('mill-order-picked');
-    var key = JSON.stringify([f.items, ui.picked]);
-    if (items.getAttribute('data-key') === key) return;
-    items.setAttribute('data-key', key);
-    items.textContent = '';
-    picked.textContent = '';
-    f.items.forEach(function (text, i) {
-      var position = ui.picked.indexOf(i);
-      var button = el('button', 'order-item' + (position !== -1 ? ' is-picked' : ''));
-      button.type = 'button';
-      button.disabled = position !== -1;
-      if (position !== -1) button.appendChild(el('span', 'order-badge', String(position + 1)));
-      button.appendChild(el('span', null, text));
-      button.setAttribute('aria-label', position !== -1 ? text + ', posición ' + (position + 1) : 'Elegir ' + text + ' como posición ' + (ui.picked.length + 1));
-      button.addEventListener('click', function () {
-        ui.picked.push(i);
-        renderOrderPicker(f);
-        var next = items.querySelector('button:not([disabled])');
-        if (next) next.focus(); else $('mill-order-send').focus();
+  function renderSide(dto) {
+    var inGame = dto.phase !== 'lobby';
+    $('mill-rank-panel').hidden = !inGame;
+    $('mill-hist-panel').hidden = !inGame;
+    if (!inGame) return;
+    if (isRevealing(dto)) return; // el ranking y el historial no adelantan el resultado
+    var top = dto.phase === 'finished' || dto.me.isHost ? dto.ranking : dto.ranking.slice(0, 10);
+    $('mill-rank-heading').textContent = dto.phase === 'finished' ? 'Clasificación final' : 'Ranking (top 10)';
+    var list = $('mill-rank');
+    var finished = dto.phase === 'finished';
+    var shown = finished ? top : top.filter(function (s) { return s.status !== 'waiting' || s.points > 0; });
+    var key = JSON.stringify([shown, dto.phase === 'finished']);
+    if (list.getAttribute('data-key') !== key) {
+      list.setAttribute('data-key', key);
+      list.textContent = '';
+      shown.slice(0, dto.phase === 'finished' ? shown.length : 10).forEach(function (s) {
+        var li = el('li', 'rank-row' + (s.isMe ? ' is-me' : '') + (s.status === 'playing' ? ' is-playing' : ''));
+        li.appendChild(el('span', 'rank-pos', s.rank + '.º'));
+        li.appendChild(shell.avatar({ name: s.name }));
+        var who = el('span', 'rank-who');
+        who.appendChild(el('span', 'rank-name', s.name + (s.isMe ? ' (tú)' : '')));
+        who.appendChild(el('span', 'rank-meta', hits(s.correct) + ' · ' + seconds(s.timeMs)));
+        li.appendChild(who);
+        li.appendChild(el('span', 'rank-points', String(s.points)));
+        list.appendChild(li);
       });
-      items.appendChild(button);
-    });
-    ui.picked.forEach(function (i) { picked.appendChild(el('li', null, f.items[i])); });
-    $('mill-order-undo').disabled = ui.picked.length === 0;
-    $('mill-order-send').disabled = ui.picked.length !== 4;
-    $('mill-order-status').textContent = ui.picked.length === 4 ? 'Orden completo. Revisa y confirma.' : 'Elige la posición ' + (ui.picked.length + 1) + ' de 4.';
+    }
+    $('mill-rank-empty').hidden = shown.length > 0;
+
+    var hist = $('mill-hist');
+    var hkey = JSON.stringify(dto.history);
+    if (hist.getAttribute('data-key') !== hkey) {
+      hist.setAttribute('data-key', hkey);
+      hist.textContent = '';
+      dto.history.forEach(function (h) {
+        var li = el('li', 'hist-row' + (h.isMe ? ' is-me' : ''));
+        li.appendChild(el('span', 'hist-time', clock(h.at)));
+        var who = el('span', 'hist-who');
+        who.appendChild(el('span', 'hist-name', h.name));
+        who.appendChild(el('span', 'hist-meta', points(h.points) + ' · ' + hits(h.correct) + ' · nivel ' + h.level + (h.category ? ' · ' + h.category : '') + ' · ' + (REASONS[h.reason] || '')));
+        li.appendChild(who);
+        hist.appendChild(li);
+      });
+    }
+    $('mill-hist-empty').hidden = dto.history.length > 0;
   }
 
-  function renderFastestResult(dto) {
-    var box = $('mill-fastest-result');
-    box.hidden = dto.phase !== 'fastestResult';
+  /* ---------- Consola del anfitrión ---------- */
+
+  function renderConsole(dto) {
+    var box = $('mill-console');
+    var show = dto.me.isHost && dto.phase !== 'lobby' && dto.phase !== 'finished';
+    box.hidden = !show;
+    if (!show) return;
+    var active = dto.phase !== 'finished';
+    var st = dto.stats;
+    $('mill-stats').textContent = st ? 'Turno ' + st.turn + ' · ' + st.done + ' de ' + st.total + ' ya jugaron · ' + st.waiting + ' en espera' : '';
+    $('mc-pause').disabled = !active;
+    $('mc-pause-label').textContent = dto.paused ? 'Reanudar' : 'Pausar';
+    $('mc-pause').setAttribute('aria-pressed', dto.paused ? 'true' : 'false');
+    $('mc-next').hidden = ['selecting', 'intro', 'answer'].indexOf(dto.phase) === -1;
+    $('mc-next').disabled = Boolean(dto.paused);
+    $('mc-skip').disabled = ['question', 'lifeline'].indexOf(dto.phase) === -1;
+    $('mc-change').disabled = ['intro', 'question', 'lifeline', 'answer'].indexOf(dto.phase) === -1;
+    $('mc-finish').disabled = !active;
+    if (!active) $('mc-confirm').hidden = true;
+  }
+
+  function askConsole(text, action) {
+    ui.pendingConfirm = action;
+    $('mc-confirm-text').textContent = text;
+    $('mc-confirm').hidden = false;
+    $('mc-confirm-yes').focus();
+  }
+
+  /* ---------- Mi estado (participantes) ---------- */
+
+  function renderMe(dto) {
+    var box = $('mill-me');
+    var s = dto.myScore;
+    var show = !dto.me.isHost && Boolean(s) && dto.phase !== 'finished';
+    box.hidden = !show;
+    if (!show) return;
+    var text;
+    if (s.status === 'playing') text = '¡Es tu turno! ' + points(s.points) + ' · posición ' + s.rank + '.º';
+    else if (s.status === 'done') text = 'Ya jugaste: ' + points(s.points) + ', ' + hits(s.correct) + ' · posición provisional ' + s.rank + '.º';
+    else text = 'En espera: el sorteo puede elegirte en cualquier momento.';
+    if (box.textContent !== text) box.textContent = text;
+    box.setAttribute('data-status', s.status);
+  }
+
+  /* ---------- Sorteo y presentación ---------- */
+
+  function renderSelecting(dto) {
+    var box = $('mill-selecting');
+    box.hidden = dto.phase !== 'selecting';
+    if (box.hidden) { stopRoller(); return; }
+    var names = dto.selection ? dto.selection.candidates : [];
+    if (!ui.roller && names.length) {
+      var i = 0;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('mill-roller').textContent = reduce ? '¿Quién será?' : names[0];
+      if (!reduce) {
+        ui.roller = setInterval(function () {
+          i = (i + 1) % names.length;
+          $('mill-roller').textContent = names[i];
+        }, 110);
+      }
+    }
+  }
+
+  function stopRoller() {
+    if (ui.roller) { clearInterval(ui.roller); ui.roller = null; }
+  }
+
+  function renderIntro(dto) {
+    var box = $('mill-intro');
+    box.hidden = dto.phase !== 'intro' || !dto.contestant;
     if (box.hidden) return;
-    var r = dto.fastest.result;
-    var headline;
-    if (r.repeat) headline = 'Nadie que pueda sentarse acertó el orden. ¡Va otra pregunta!';
-    else if (r.winnerIsMe) headline = '¡Pasas a la silla caliente!';
-    else headline = r.winnerName + ' pasa a la silla caliente.';
-    $('mill-fr-headline').textContent = headline;
-    var notes = [];
-    if (r.repeat) notes.push('Solo se sienta en la silla caliente quien ordena bien.');
-    if (r.seatedOnlyCorrect) notes.push('Acertó alguien que ya estuvo en la silla caliente: primero deben pasar los demás.');
-    if (r.rotationApplied) notes.push('Quienes ya se sentaron en la silla caliente no pueden volver hasta que pasen los demás.');
-    $('mill-fr-note').textContent = notes.join(' ');
-    $('mill-fr-note').hidden = notes.length === 0;
-    var correct = $('mill-fr-correct');
-    correct.textContent = '';
-    r.correctOrder.forEach(function (text) { correct.appendChild(el('li', null, text)); });
-    $('mill-fr-expl').textContent = r.explanation;
-    var rows = $('mill-fr-rows');
-    rows.textContent = '';
-    var sorted = r.rows.slice().sort(function (a, b) {
-      if (a.correct !== b.correct) return a.correct ? -1 : 1;
-      if (a.positions !== b.positions) return b.positions - a.positions;
-      return (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms);
-    });
-    sorted.forEach(function (row) {
-      var li = el('li', 'fr-row' + (row.name === r.winnerName ? ' is-winner' : '') + (row.isMe ? ' is-me' : ''));
-      li.appendChild(shell.avatar({ name: row.name }));
-      li.appendChild(el('span', 'fr-name', row.name + (row.isMe ? ' (tú)' : '')));
-      li.appendChild(el('span', 'fr-hits', !row.answered ? 'Sin respuesta' : row.correct ? 'Orden correcto' : row.positions + ' de 4 en su lugar'));
-      li.appendChild(el('span', 'fr-time', row.ms === null ? '—' : (row.ms / 1000).toFixed(2).replace('.', ',') + ' s'));
-      rows.appendChild(li);
-    });
+    var c = dto.contestant;
+    $('mill-intro-name').textContent = c.isMe ? '¡' + c.name + ', eres tú!' : c.name;
+    $('mill-intro-points').textContent = points(c.points);
+    $('mill-intro-rank').textContent = c.rank + '.º';
+    $('mill-intro-correct').textContent = String(c.correct);
   }
 
-  /* ---------- Pregunta, comodines y predicciones ---------- */
-
-  function stakeText(l) {
-    var next = l.values[l.level - 1];
-    return 'Pregunta ' + l.level + ' de ' + l.size + ' · por ' + points(next);
-  }
+  /* ---------- Pregunta ---------- */
 
   function renderOptions(dto, mode, containerId) {
-    // mode: 'contestant' | 'audience' | 'reveal'
+    // mode: 'contestant' | 'vote' | 'friend' | 'view' | 'answer'
     var q = dto.question;
     var box = $(containerId);
-    var questionKey = dto.gameId + '|' + q.level;
+    var questionKey = dto.gameId + '|' + q.level + '|' + q.text;
     if (ui.selectionKey !== questionKey) { ui.selectionKey = questionKey; ui.selection = null; }
+    var interactive = mode === 'contestant' || mode === 'vote' || mode === 'friend';
     var key = [questionKey, q.removed.join(','), mode].join('|');
     if (ui.optionKeys[containerId] !== key) {
       ui.optionKeys[containerId] = key;
       box.textContent = '';
       q.options.forEach(function (text, i) {
-        var label = el('label', 'answer');
+        var label = el('label', 'answer' + (interactive ? '' : ' is-static'));
         label.setAttribute('data-index', String(i));
         var input = document.createElement('input');
         input.type = 'radio';
         input.name = containerId;
         input.value = String(i);
         input.className = 'visually-hidden';
-        input.disabled = mode === 'reveal' || q.removed.indexOf(i) !== -1;
-        input.addEventListener('change', function () { onOptionChosen(i); });
+        input.disabled = !interactive || q.removed.indexOf(i) !== -1;
+        input.addEventListener('change', function () { onOptionChosen(i, mode); });
         label.appendChild(input);
         label.appendChild(el('span', 'answer-letter', LETTERS[i]));
         label.appendChild(el('span', 'answer-text', text));
@@ -268,37 +275,43 @@
         box.appendChild(label);
       });
     }
-    var selected = mode === 'contestant' ? ui.selection : q.myPrediction;
+    var selected = mode === 'contestant' ? ui.selection : (mode === 'vote' || mode === 'friend') ? q.myVote : null;
+    var a = dto.answer;
     var labels = box.querySelectorAll('.answer');
     for (var i = 0; i < labels.length; i += 1) {
       var index = Number(labels[i].getAttribute('data-index'));
       var input = labels[i].querySelector('input');
-      if (mode !== 'reveal') input.checked = selected === index;
-      labels[i].classList.toggle('is-selected', selected === index && mode !== 'reveal');
+      if (interactive) input.checked = selected === index;
+      labels[i].classList.toggle('is-selected', interactive && selected === index);
       labels[i].classList.toggle('is-removed', q.removed.indexOf(index) !== -1);
-      var r = dto.reveal;
-      labels[i].classList.toggle('is-correct', Boolean(r) && r.correct === index);
-      labels[i].classList.toggle('is-wrong', Boolean(r) && r.chosen === index && r.correct !== index);
+      labels[i].classList.toggle('is-correct', Boolean(a) && a.correct === index);
+      labels[i].classList.toggle('is-wrong', Boolean(a) && a.chosen === index && a.correct !== index);
       var mark = labels[i].querySelector('.answer-mark');
-      var markText = r ? (r.correct === index ? 'Correcta' : r.chosen === index ? 'Elegida' : '') : '';
+      var markText = a ? (a.correct === index ? 'Correcta' : a.chosen === index ? 'Elegida' : '') : '';
       if (markText && !mark) { mark = el('span', 'answer-mark'); labels[i].appendChild(mark); }
       if (mark) { mark.textContent = markText; mark.hidden = !markText; }
     }
   }
 
-  function onOptionChosen(index) {
+  function onOptionChosen(index, mode) {
     var dto = shell.state.lastDto;
     if (!dto || !dto.question) return;
-    if (dto.me.role === 'contestant') {
+    if (mode === 'contestant') {
       ui.selection = index;
       $('mill-confirm-panel').hidden = true;
       renderQuestion(dto);
       return;
     }
-    // Público: la predicción se guarda al momento y puede cambiarse.
-    shell.sendAction('predict', { option: index }, {
-      onSuccess: function () { shell.announce('Predicción guardada: ' + LETTERS[index] + '.'); },
-    });
+    if (mode === 'vote') {
+      shell.sendAction('audienceVote', { option: index }, { onSuccess: function () { shell.announce('Voto registrado: ' + LETTERS[index] + '.'); } });
+      return;
+    }
+    if (mode === 'friend') {
+      // La sugerencia usa la opción marcada; se guarda localmente hasta enviarla.
+      ui.friendChoice = index;
+      dto.question.myVote = index;
+      renderQuestion(dto);
+    }
   }
 
   function renderQuestion(dto) {
@@ -308,76 +321,66 @@
     if (!show) return;
     var q = dto.question;
     var l = dto.ladder;
-    var isContestant = dto.me.role === 'contestant';
-    $('mill-q-level').textContent = stakeText(l);
-    $('mill-q-safe').textContent = l.isMine
-      ? 'Si fallas, te quedas con ' + points(l.secured) + '. Si te retiras, con ' + points(l.banked) + '.'
-      : l.contestantName + ' tiene ' + points(l.banked) + ' y un seguro de ' + points(l.secured) + '.';
-    $('mill-q-text').textContent = q.text;
-    renderOptions(dto, isContestant ? 'contestant' : 'audience', 'mill-q-options');
+    var role = dto.me.role;
+    var isContestant = role === 'contestant';
+    var c = dto.contestant;
+    var isFriend = q.lifeline === 'friend' && q.friend && q.friend.isMe;
+    var canVote = q.lifeline === 'audience' && role === 'player';
+    if (isFriend && ui.friendChoice !== undefined && ui.friendKey === dto.gameId + q.level) q.myVote = ui.friendChoice;
+    if (ui.friendKey !== dto.gameId + q.level) { ui.friendKey = dto.gameId + q.level; ui.friendChoice = undefined; }
 
-    // Aviso de comodín en curso.
+    $('mill-q-category').textContent = q.category;
+    $('mill-q-level').textContent = 'Pregunta ' + l.level + ' de ' + l.size + ' · vale ' + points(l.values[l.level - 1]);
+    $('mill-q-who').textContent = c ? (c.isMe ? 'Responde: tú' : 'Responde: ' + c.name + ' · ' + points(c.points)) : '';
+    $('mill-q-text').textContent = q.text;
+    var mode = isContestant ? 'contestant' : canVote ? 'vote' : isFriend ? 'friend' : 'view';
+    renderOptions(dto, mode, 'mill-q-options');
+
     var notice = $('mill-q-lifeline');
     var text = '';
     if (q.lifeline === 'audience') {
-      text = isContestant
-        ? 'Consultaste al público: votan durante unos segundos. El reloj de la pregunta está en pausa.'
-        : l.contestantName + ' consulta al público: elige tu opción ahora. El reloj de la pregunta está en pausa.';
+      text = isContestant ? 'Consultaste al público: están votando. El reloj está en pausa.'
+        : role === 'player' ? '¡Consulta al público! Elige la opción que crees correcta. Tu voto es secreto.'
+          : 'Consulta al público en curso: ' + q.votes + ' de ' + q.voters + ' votaron. El reloj está en pausa.';
     } else if (q.lifeline === 'friend' && q.friend) {
-      text = q.friend.isMe
-        ? l.contestantName + ' te llamó: elige la opción que recomiendas y envíala. Solo la verá ' + l.contestantName + '.'
+      text = isFriend ? (c ? c.name : 'El concursante') + ' te llamó: elige la opción que recomiendas y envíala. Solo la verá esa persona.'
         : isContestant ? 'Llamaste a ' + q.friend.name + '. Esperando su sugerencia… (el reloj está en pausa)'
-          : l.contestantName + ' llamó a ' + q.friend.name + '. El reloj está en pausa.';
+          : (c ? c.name : 'El concursante') + ' llamó a ' + q.friend.name + '. El reloj está en pausa.';
     }
     notice.textContent = text;
     notice.hidden = !text;
 
-    // Concursante: confirmar, comodines y retirarse.
+    var vote = $('mill-vote-box');
+    vote.hidden = !canVote;
+    if (canVote) vote.textContent = q.myVote === null ? 'Toca una opción para votar.' : 'Tu voto: ' + LETTERS[q.myVote] + '. Puedes cambiarlo mientras dure la consulta.';
+
     $('mill-contestant-actions').hidden = !isContestant;
     if (isContestant) {
-      var inQuestion = dto.phase === 'question';
+      var inQuestion = dto.phase === 'question' && !dto.paused;
       $('mill-confirm').disabled = !inQuestion || ui.selection === null;
       $('mill-confirm-help').textContent = ui.selection === null ? 'Elige una opción para poder confirmar.' : 'Tu selección: ' + LETTERS[ui.selection] + '. Puedes cambiarla hasta confirmar.';
-      $('mill-walk-label').textContent = 'Retirarse con ' + points(l.banked);
-      $('mill-walk').disabled = !inQuestion;
       setLifelineButton('ll-fifty', l.lifelines.fifty, inQuestion);
       setLifelineButton('ll-audience', l.lifelines.audience, inQuestion);
       setLifelineButton('ll-friend', l.lifelines.friend, inQuestion);
-      if (!inQuestion) { $('ll-friend-pick').hidden = true; $('mill-confirm-panel').hidden = true; $('mill-walk-panel').hidden = true; }
+      if (!inQuestion) { $('ll-friend-pick').hidden = true; $('mill-confirm-panel').hidden = true; }
       renderFriendTargets(dto);
     }
+    $('mill-watch').hidden = isContestant || canVote || isFriend || dto.me.isHost;
 
-    // Público.
-    var audience = $('mill-audience-actions');
-    audience.hidden = isContestant;
-    if (!isContestant) {
-      $('mill-predict-status').textContent = q.myPrediction === null
-        ? 'Eres público: elige en secreto qué responderías. Si aciertas, sumas 1 punto.'
-        : 'Tu predicción: ' + LETTERS[q.myPrediction] + '. Puedes cambiarla hasta que ' + l.contestantName + ' confirme.';
-    }
-    $('mill-predict-count').textContent = q.predictions + ' de ' + q.audienceSize + ' del público ya eligieron.';
+    renderBars($('mill-audience-result'), q.audience ? q.audience.counts : null, q.audience ? 'Consulta al público (' + q.audience.total + ' votos)' : '');
 
-    // Resultado de la consulta al público (todos lo ven).
-    renderBars($('mill-audience-result'), q.audience ? q.audience.counts : null, q.audience ? 'Consulta al público (' + q.audience.total + ' votos)' : '', null);
-
-    // Llamada: sugerencia para el concursante o formulario para el compañero.
     var friendBox = $('mill-friend-box');
     var showSuggestion = isContestant && q.friend && q.friend.answered;
-    var showForm = q.lifeline === 'friend' && q.friend && q.friend.isMe;
-    friendBox.hidden = !(showSuggestion || showForm);
+    friendBox.hidden = !(showSuggestion || isFriend);
     $('mill-friend-suggestion').hidden = !showSuggestion;
-    $('mill-friend-form').hidden = !showForm;
+    $('mill-friend-form').hidden = !isFriend;
     if (showSuggestion) {
       $('mill-friend-suggestion').textContent = q.friend.name + ' sugiere la ' + LETTERS[q.friend.option] + (q.friend.comment ? ': «' + q.friend.comment + '»' : '.');
     }
-    if (showForm) {
-      $('mill-friend-send').disabled = q.myPrediction === null;
-      $('mill-friend-help').textContent = q.myPrediction === null ? 'Primero elige una opción arriba.' : 'Vas a sugerir la ' + LETTERS[q.myPrediction] + '.';
+    if (isFriend) {
+      $('mill-friend-send').disabled = q.myVote === null || q.myVote === undefined;
+      $('mill-friend-help').textContent = q.myVote === null || q.myVote === undefined ? 'Primero elige una opción arriba.' : 'Vas a sugerir la ' + LETTERS[q.myVote] + '.';
     }
-
-    // Anfitrión: terminar la escalera si el concursante se desconectó.
-    var contestant = dto.players.filter(function (p) { return p.turnState === 'hotseat'; })[0];
-    $('mill-end-ladder').hidden = !(dto.me.isHost && !isContestant && contestant && !contestant.connected);
   }
 
   function setLifelineButton(id, used, enabled) {
@@ -390,7 +393,7 @@
 
   function renderFriendTargets(dto) {
     var select = $('ll-friend-target');
-    var others = dto.players.filter(function (p) { return !p.isMe; });
+    var others = dto.players.filter(function (p) { return !p.isMe && !p.isHost; });
     var key = JSON.stringify(others.map(function (p) { return [p.id, p.name, p.connected]; }));
     if (select.getAttribute('data-key') === key) return;
     select.setAttribute('data-key', key);
@@ -404,17 +407,19 @@
     if (current) select.value = current;
   }
 
-  /** Barras de porcentajes A–D (consulta al público y revelación). */
-  function renderBars(container, counts, title, correct) {
+  function renderBars(container, counts, title) {
     container.hidden = !counts;
     if (!counts) return;
+    var key = JSON.stringify([counts, title]);
+    if (container.getAttribute('data-key') === key) return;
+    container.setAttribute('data-key', key);
     container.textContent = '';
     container.appendChild(el('p', 'bars-title', title));
     var total = counts.reduce(function (a, b) { return a + b; }, 0);
     var list = el('ul', 'bars');
     counts.forEach(function (n, i) {
       var pct = total ? Math.round((n / total) * 100) : 0;
-      var li = el('li', 'bar-row' + (correct === i ? ' is-correct' : ''));
+      var li = el('li', 'bar-row');
       li.appendChild(el('span', 'bar-letter', LETTERS[i]));
       var track = el('span', 'tally-track');
       track.setAttribute('aria-hidden', 'true');
@@ -423,98 +428,97 @@
       track.appendChild(bar);
       li.appendChild(track);
       li.appendChild(el('span', 'bar-pct', pct + ' %'));
-      li.setAttribute('aria-label', LETTERS[i] + ': ' + pct + ' por ciento (' + n + ')');
+      li.setAttribute('aria-label', LETTERS[i] + ': ' + pct + ' por ciento');
       list.appendChild(li);
     });
     container.appendChild(list);
   }
 
-  /* ---------- Revelación ---------- */
+  /* ---------- Respuesta ---------- */
 
-  var RESULT_TEXT = {
-    correct: '¡Correcto!',
-    wrong: 'Respuesta incorrecta',
-    timeout: 'Se acabó el tiempo',
-    walk: 'Se retiró',
-    ended: 'El anfitrión terminó la escalera',
-  };
+  /**
+   * Suspenso antes de revelar (como en el plató): durante REVEAL_DELAY_MS desde que la
+   * pantalla recibe la fase `answer` solo se ve la opción bloqueada. Si se agotó el
+   * tiempo no hay opción elegida y se revela de inmediato.
+   */
+  function revealKey(dto) {
+    return dto.gameId + '|' + (dto.ladder ? dto.ladder.level : '') + '|' + (dto.question ? dto.question.text : '');
+  }
 
-  function renderReveal(dto) {
-    var box = $('mill-reveal');
-    var show = dto.phase === 'reveal' && Boolean(dto.reveal);
-    box.hidden = !show;
-    if (!show) return;
-    var r = dto.reveal;
-    var l = dto.ladder;
-    var good = r.result === 'correct';
-    $('mill-rv-banner').setAttribute('data-result', good ? 'good' : r.result === 'walk' ? 'neutral' : 'bad');
-    $('mill-rv-title').textContent = RESULT_TEXT[r.result];
-    var detail;
-    if (good) detail = (l.isMine ? 'Sumas ' : l.contestantName + ' suma ') + points(l.banked) + (r.endsLadder ? ' y completa la escalera.' : '.');
-    else if (r.result === 'walk') detail = (l.isMine ? 'Te llevas ' : l.contestantName + ' se lleva ') + points(l.banked) + '.';
-    else detail = (l.isMine ? 'Conservas tu seguro: ' : l.contestantName + ' conserva su seguro: ') + points(l.secured) + '.';
-    $('mill-rv-detail').textContent = detail;
-    $('mill-rv-question').textContent = dto.question.text;
-    renderOptions(dto, 'reveal', 'mill-rv-options');
-    $('mill-rv-expl').textContent = r.explanation;
-    $('mill-rv-source').textContent = r.source ? 'Fuente: ' + r.source : '';
-    var mine = r.myHit === null ? '' : r.myHit ? 'Acertaste tu predicción: +1 punto.' : 'Tu predicción no fue la correcta.';
-    $('mill-rv-mine').textContent = mine;
-    $('mill-rv-mine').hidden = !mine;
-    $('mill-rv-hits').textContent = r.hits.length ? 'Acertaron como público: ' + r.hits.join(', ') + ' (+1 punto).' : 'Nadie del público acertó esta vez.';
-    renderBars($('mill-rv-bars'), r.counts.some(function (n) { return n > 0; }) ? r.counts : null, 'Predicciones del público', r.correct);
-    var canNext = dto.me.isHost || l.isMine;
-    $('mill-next').hidden = !canNext;
-    $('mill-next-label').textContent = r.endsLadder ? 'Ver el resultado de la ronda' : 'Siguiente pregunta';
-    var key = dto.gameId + ':' + l.level + ':' + r.result;
-    if (ui.announcedReveal !== key) {
-      ui.announcedReveal = key;
-      shell.announce(RESULT_TEXT[r.result] + '. La respuesta correcta era la ' + LETTERS[r.correct] + '. ' + mine);
+  function isRevealing(dto) {
+    if (dto.phase !== 'answer' || !dto.answer || dto.answer.chosen === null || dto.answer.chosen === undefined) return false;
+    var key = revealKey(dto);
+    if (ui.reveal.key !== key) {
+      ui.reveal.key = key;
+      ui.reveal.until = Date.now() + Sounds.REVEAL_DELAY_MS;
+      clearTimeout(ui.reveal.timer);
+      ui.reveal.timer = setTimeout(function () {
+        var current = shell.state.lastDto;
+        if (!current) return;
+        render(current);
+        if (current.phase === 'answer' && current.answer && revealKey(current) === key) shell.announce(resultMessage(current));
+      }, Sounds.REVEAL_DELAY_MS + 20);
     }
+    return Date.now() < ui.reveal.until;
   }
 
-  /* ---------- Fin de ronda y final ---------- */
-
-  var OUTCOME_TEXT = {
-    complete: function (n, p) { return n + ' completó la escalera con ' + p + '. ¡Millonario!'; },
-    walk: function (n, p) { return n + ' se retiró con ' + p + '.'; },
-    wrong: function (n, p, lvl) { return n + ' falló en la pregunta ' + lvl + ' y se lleva ' + p + '.'; },
-    timeout: function (n, p, lvl) { return 'A ' + n + ' se le acabó el tiempo en la pregunta ' + lvl + '; se lleva ' + p + '.'; },
-    ended: function (n, p) { return 'Se terminó la escalera de ' + n + '; conserva ' + p + '.'; },
-  };
-
-  function renderRoundEnd(dto) {
-    var box = $('mill-roundend');
-    var show = dto.phase === 'roundEnd' && Boolean(dto.roundEnd);
+  function renderAnswer(dto) {
+    var box = $('mill-answer');
+    var show = dto.phase === 'answer' && Boolean(dto.answer) && Boolean(dto.question);
     box.hidden = !show;
     if (!show) return;
-    var r = dto.roundEnd;
-    var name = r.isMine ? 'Tú' : r.contestantName;
-    $('mill-re-banner').setAttribute('data-result', r.kind === 'complete' ? 'good' : r.points > 0 ? 'neutral' : 'bad');
-    $('mill-re-title').textContent = r.kind === 'complete' ? '¡Escalera completa!' : 'Fin de la ronda';
-    $('mill-re-detail').textContent = OUTCOME_TEXT[r.kind](name, points(r.points), r.level);
-    $('mill-re-topic').textContent = r.topic.text;
-    $('mill-re-topic-expl').textContent = r.topic.explanation;
-    $('mill-re-next').textContent = r.isLast ? 'El podio aparece en ' : 'La siguiente ronda empieza en ';
-    $('mill-continue').hidden = !dto.me.isHost;
-    $('mill-continue-label').textContent = r.isLast ? 'Ver el podio' : 'Continuar';
+    var a = dto.answer;
+    var c = dto.contestant;
+    var name = c ? (c.isMe ? 'Tú' : c.name) : '';
+    $('mill-ans-question').textContent = dto.question.text;
+    if (isRevealing(dto)) {
+      // Pausa de suspenso: la opción elegida queda «bloqueada» antes de revelar.
+      $('mill-ans-banner').setAttribute('data-result', 'pending');
+      $('mill-ans-title').textContent = 'Respuesta final…';
+      $('mill-ans-detail').textContent = name + (c && c.isMe ? ' elegiste la ' : ' eligió la ') + LETTERS[a.chosen] + '. ¿Será la correcta?';
+      renderOptions({ gameId: dto.gameId, question: dto.question, answer: null }, 'answer', 'mill-ans-options');
+      var locked = $('mill-ans-options').querySelector('[data-index="' + a.chosen + '"]');
+      if (locked) {
+        locked.classList.add('is-selected', 'is-locked');
+        var mark = locked.querySelector('.answer-mark');
+        if (!mark) { mark = el('span', 'answer-mark'); locked.appendChild(mark); }
+        mark.textContent = 'Bloqueada';
+        mark.hidden = false;
+      }
+      $('mill-ans-expl').hidden = true;
+      return;
+    }
+    var lockedNow = $('mill-ans-options').querySelector('.is-locked');
+    if (lockedNow) lockedNow.classList.remove('is-locked');
+    var good = a.result === 'correct';
+    $('mill-ans-banner').setAttribute('data-result', good ? 'correct' : 'wrong');
+    $('mill-ans-title').textContent = good ? '¡Respuesta correcta!' : a.result === 'timeout' ? '¡Se acabó el tiempo!' : 'Respuesta incorrecta';
+    var detail;
+    if (good && !a.turnEnded) detail = '+' + points(a.pointsWon) + '. ' + name + ' sigue en la silla caliente.';
+    else if (good) detail = '+' + points(a.pointsWon) + '. ¡' + name + ' completó la escalera!';
+    else detail = name + ' queda fuera con ' + points(c ? c.points : 0) + '. La respuesta correcta era la ' + LETTERS[a.correct] + '.';
+    $('mill-ans-detail').textContent = detail;
+    renderOptions(dto, 'answer', 'mill-ans-options');
+    $('mill-ans-expl').textContent = a.explanation || '';
+    $('mill-ans-expl').hidden = !a.explanation;
   }
+
+  /* ---------- Final ---------- */
 
   function renderFinal(dto) {
     var box = $('mill-final');
-    var show = dto.phase === 'finished' && Boolean(dto.series);
+    var show = dto.phase === 'finished';
     box.hidden = !show;
     if (!show) return;
     $('mill-play-again').hidden = !dto.me.isHost;
-    var scores = dto.series.scores;
-    var key = JSON.stringify(scores);
+    var key = JSON.stringify(dto.ranking.slice(0, 3));
     if (ui.podiumKey === key) return;
     ui.podiumKey = key;
     var podium = $('mill-podium');
     podium.textContent = '';
-    var places = { 1: 'Primer puesto', 2: 'Segundo puesto', 3: 'Tercer puesto' };
+    var places = { 1: 'Primer lugar', 2: 'Segundo lugar', 3: 'Tercer lugar' };
     [1, 2, 3].forEach(function (rank) {
-      var group = scores.filter(function (s) { return s.rank === rank; });
+      var group = dto.ranking.filter(function (s) { return s.rank === rank; });
       if (group.length === 0) return;
       var li = el('li', 'podium-step podium-' + rank);
       li.setAttribute('data-rank', String(rank));
@@ -527,121 +531,246 @@
         names.appendChild(who);
       });
       li.appendChild(names);
-      li.appendChild(el('span', 'podium-points', points(group[0].points)));
+      li.appendChild(el('span', 'podium-points', points(group[0].points) + ' · ' + hits(group[0].correct)));
       var block = el('span', 'podium-block', String(rank));
       block.setAttribute('aria-hidden', 'true');
       li.appendChild(block);
       podium.appendChild(li);
     });
-    var ranking = $('mill-ranking');
-    ranking.textContent = '';
-    scores.forEach(function (s) {
-      var li = el('li', 'ranking-row mill-ranking-row' + (s.isMe ? ' is-me' : ''));
-      li.appendChild(el('span', 'ranking-rank', s.rank + '.º'));
-      li.appendChild(el('span', 'ranking-name', s.name + (s.isMe ? ' (tú)' : '')));
-      li.appendChild(el('span', 'ranking-detail', 'Escalera ' + s.ladderPoints + ' · Público ' + s.audiencePoints));
-      li.appendChild(el('span', 'ranking-points', points(s.points)));
-      ranking.appendChild(li);
-    });
-    var winners = scores.filter(function (s) { return s.rank === 1; }).map(function (s) { return s.name; });
-    shell.announce('Terminó la serie. Primer puesto: ' + winners.join(' y ') + '.');
+  }
+
+  /* ---------- Confeti ---------- */
+
+  function confetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var canvas = $('confetti');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.classList.add('is-active');
+    var colors = ['#ffd166', '#4cc9ff', '#5eead4', '#b9a3ff', '#f6f0e1', '#ff8fab'];
+    var pieces = [];
+    for (var i = 0; i < 160; i += 1) {
+      pieces.push({ x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height * 0.5, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3, r: Math.random() * Math.PI, vr: -0.1 + Math.random() * 0.2, c: colors[i % colors.length] });
+    }
+    var start = window.performance.now();
+    function frame(t) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.r);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      if (t - start < 5000) window.requestAnimationFrame(frame);
+      else { ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.classList.remove('is-active'); }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  /* ---------- Reloj de la pregunta y avisos sonoros ---------- */
+
+  function tick() {
+    var dto = shell.state.lastDto;
+    if (!dto || dto.gameType !== 'millonario') return;
+    var ring = $('mill-ring');
+    if (dto.phase !== 'question' || !dto.question) return;
+    var total = dto.question.seconds * 1000;
+    var remaining = dto.paused ? dto.paused.remainingMs : Math.max(0, (dto.deadline || 0) - serverNow());
+    var secs = Math.ceil(remaining / 1000);
+    $('mill-ring-num').textContent = String(secs);
+    ring.style.setProperty('--p', String(Math.max(0, Math.min(1, remaining / total))));
+    ring.classList.toggle('is-warn', secs <= 10 && secs > 5);
+    ring.classList.toggle('is-urgent', secs <= 5);
+    if (dto.paused) return;
+    var key = ui.last.questionKey;
+    if (secs <= 10 && secs > 5 && ui.warned10 !== key) { ui.warned10 = key; Sounds.play('warn'); }
+    if (secs <= 5 && secs > 0 && ui.lastUrgent !== secs) { ui.lastUrgent = secs; Sounds.play('urgent'); }
+  }
+
+  /* ---------- Sonidos por evento ---------- */
+
+  function soundEvents(dto) {
+    var last = ui.last;
+    var phaseChanged = dto.phase !== last.phase || dto.gameId !== last.gameId;
+    var questionKey = dto.question ? dto.gameId + '|' + dto.question.level + '|' + dto.question.text : '';
+    if (dto.paused && !last.paused) Sounds.stopTension();
+    if (phaseChanged) {
+      if (dto.phase === 'selecting') { Sounds.stopTension(); Sounds.play('suspense'); }
+      if (dto.phase === 'intro') Sounds.play('jingle');
+      if (dto.phase === 'lifeline') { Sounds.stopTension(); Sounds.play('lifeline'); }
+    }
+    var removedKey = dto.question ? questionKey + '|' + dto.question.removed.join(',') : '';
+    if (dto.question && dto.question.removed.length && removedKey !== last.removedKey && questionKey === last.questionKey) Sounds.play('lifeline');
+    last.removedKey = removedKey;
+    if (dto.phase === 'question' && !dto.paused && (questionKey !== last.questionKey || last.paused || last.phase === 'lifeline')) {
+      if (questionKey !== last.questionKey) { Sounds.play('question'); ui.lastUrgent = -1; }
+      Sounds.startTension(dto.ladder && dto.ladder.size > 1 ? (dto.ladder.level - 1) / (dto.ladder.size - 1) : 0);
+    }
+    if (dto.phase === 'answer' && dto.answer) {
+      var answerKey = questionKey + '|' + dto.answer.result;
+      if (answerKey !== last.answerKey) {
+        last.answerKey = answerKey;
+        Sounds.stopTension();
+        var result = dto.answer.result === 'correct' ? 'correct' : 'wrong';
+        if (ui.reveal.key === revealKey(dto) && Date.now() < ui.reveal.until) {
+          Sounds.play('lock');
+          setTimeout(function () { Sounds.play(result); }, Math.max(0, ui.reveal.until - Date.now()));
+        } else {
+          Sounds.play(result);
+        }
+      }
+    }
+    if (dto.phase === 'finished' && last.finished !== dto.gameId) {
+      last.finished = dto.gameId;
+      Sounds.stopTension();
+      if (last.phase && last.phase !== 'finished') { Sounds.play('finale'); confetti(); }
+    }
+    last.phase = dto.phase;
+    last.gameId = dto.gameId;
+    last.questionKey = questionKey || last.questionKey;
+    last.paused = Boolean(dto.paused);
+  }
+
+  /* ---------- Botón de sonido ---------- */
+
+  function renderSoundToggle(dto) {
+    var button = $('sound-toggle');
+    var inMill = Boolean(dto) && dto.gameType === 'millonario';
+    button.hidden = !inMill;
+    if (!inMill) { Sounds.setEnabled(false); return; }
+    if (ui.soundRoom !== dto.code) {
+      ui.soundRoom = dto.code;
+      var pref = Sounds.preference();
+      // Por defecto suena la pantalla principal (anfitrión); los móviles lo activan si quieren.
+      Sounds.setEnabled(pref === null ? dto.me.isHost : pref);
+    }
+    var on = Sounds.isEnabled();
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('sound-label').textContent = on ? 'Sonido activado' : 'Sonido desactivado';
+    $('sound-icon').setAttribute('href', on ? '#i-sound' : '#i-sound-off');
   }
 
   /* ---------- Render principal ---------- */
 
-  var TITLES = {
-    fastest: 'Dedo más rápido',
-    fastestResult: 'Dedo más rápido',
-    question: 'Silla caliente',
-    lifeline: 'Silla caliente',
-    reveal: 'Respuesta',
-    roundEnd: 'Fin de la ronda',
-    finished: 'Podio',
-  };
+  var TITLES = { selecting: 'Sorteo del concursante', intro: 'Concursante', question: 'Pregunta', lifeline: 'Comodín', answer: 'Respuesta', finished: 'Fin del juego' };
 
   function render(dto) {
     if (!dto || dto.gameType !== 'millonario') return;
+    document.body.setAttribute('data-theme', 'millonario');
+    document.body.classList.toggle('stage-mode', dto.me.isHost && dto.phase !== 'lobby');
+    renderSoundToggle(dto);
     renderLobby(dto);
-    if (dto.phase === 'lobby') { stopTicker(); return; }
-    var title = TITLES[dto.phase] || '';
-    if ($('mill-title').textContent !== title) $('mill-title').textContent = title;
-    $('mill-round').textContent = dto.series ? 'Ronda ' + dto.series.current + ' de ' + dto.series.total : '';
-    renderFastest(dto);
-    renderFastestResult(dto);
+    renderSide(dto);
+    if (dto.phase === 'lobby') { stopTicker(); stopRoller(); Sounds.stopTension(); ui.last.phase = 'lobby'; return; }
+    $('mill-title').textContent = TITLES[dto.phase] || 'Millonario Ágil';
+    $('mill-paused').hidden = !dto.paused;
+    renderConsole(dto);
+    renderMe(dto);
+    renderSelecting(dto);
+    renderIntro(dto);
     renderQuestion(dto);
-    renderReveal(dto);
-    renderRoundEnd(dto);
+    renderAnswer(dto);
     renderFinal(dto);
-    renderLadderPanel(dto);
-    if (dto.phase === 'fastest' && serverNow() < dto.fastest.startsAt) startTicker(); else stopTicker();
+    soundEvents(dto);
+    startTicker();
+    tick();
   }
 
-  /** Durante la cuenta atrás, repinta a tiempo para mostrar la pregunta a la vez a todos. */
   function startTicker() {
-    if (ui.ticker) return;
-    ui.ticker = setInterval(function () {
-      var dto = shell.state.lastDto;
-      if (!dto || dto.phase !== 'fastest') { stopTicker(); return; }
-      renderFastest(dto);
-      if (serverNow() >= dto.fastest.startsAt) {
-        stopTicker();
-        var first = $('mill-order-items').querySelector('button');
-        if (first) first.focus();
-        shell.announce('¡Ya! Ordena los elementos.');
-      }
-    }, 200);
+    if (!ui.ticker) ui.ticker = setInterval(tick, 250);
   }
 
   function stopTicker() {
     if (ui.ticker) { clearInterval(ui.ticker); ui.ticker = null; }
   }
 
+  function resultMessage(dto) {
+    return dto.answer.result === 'correct' ? 'Respuesta correcta.' : 'Respuesta incorrecta. La correcta era la ' + LETTERS[dto.answer.correct] + '.';
+  }
+
   function phaseMessage(dto) {
     switch (dto.phase) {
-      case 'fastest': return 'Dedo más rápido: prepárate para ordenar.';
-      case 'fastestResult': return dto.fastest && dto.fastest.result && dto.fastest.result.winnerName
-        ? dto.fastest.result.winnerName + ' pasa a la silla caliente.' : 'Nadie acertó. Va otra pregunta.';
-      case 'question': return dto.ladder ? stakeText(dto.ladder) + '.' : '';
+      case 'selecting': return 'Sorteando al próximo concursante.';
+      case 'intro': return dto.contestant ? (dto.contestant.isMe ? '¡Te toca! Pasas a la silla caliente.' : dto.contestant.name + ' pasa a la silla caliente.') : '';
+      case 'question': return dto.ladder ? 'Pregunta ' + dto.ladder.level + ' de ' + dto.ladder.size + '.' : '';
       case 'lifeline': return 'Comodín en curso.';
-      case 'roundEnd': return 'Terminó la ronda.';
-      case 'finished': return 'Terminó la serie. Mira el podio.';
+      case 'answer': return dto.answer ? (isRevealing(dto) ? 'Respuesta final: ' + LETTERS[dto.answer.chosen] + '.' : resultMessage(dto)) : '';
+      case 'finished': return 'Fin del juego. Mira el podio.';
       case 'lobby': return 'Todos están en la sala de espera.';
       default: return '';
     }
   }
 
+  /** Al salir de una sala de Millonario se restablece el tema y el sonido. */
+  function leave() {
+    document.body.removeAttribute('data-theme');
+    document.body.classList.remove('stage-mode');
+    stopTicker();
+    stopRoller();
+    Sounds.stopTension();
+    $('sound-toggle').hidden = true;
+    ui.soundRoom = null;
+    ui.last = { phase: null, gameId: null, questionKey: '', answerKey: '', players: 0, paused: false, finished: '' };
+  }
+
   /* ---------- Eventos ---------- */
+
+  function act(type, button, payload) {
+    shell.sendAction(type, payload || null, { button: button });
+  }
 
   function init(api) {
     shell = api;
     fillSettingsForm('mcreate', OPTIONS.defaults);
-    ['mcreate', 'mset'].forEach(function (prefix) {
-      $(prefix + '-bank').addEventListener('change', function () { updateCapacity(prefix); });
-      $(prefix + '-ladder').addEventListener('change', function () { updateCapacity(prefix); });
+    // El primer gesto del usuario habilita el audio del navegador.
+    document.addEventListener('pointerdown', function () { Sounds.unlock(); }, { passive: true });
+    document.addEventListener('keydown', function () { Sounds.unlock(); });
+    $('sound-toggle').addEventListener('click', function () {
+      Sounds.setEnabled(!Sounds.isEnabled(), true);
+      if (Sounds.isEnabled()) Sounds.play('welcome');
+      if (shell.state.lastDto) renderSoundToggle(shell.state.lastDto);
     });
-    $('mset-form').addEventListener('change', function () { setDirty(true); });
+    $('mset-form').addEventListener('change', function () { ui.settingsDirty = true; $('mset-draft').hidden = false; });
     $('mset-form').addEventListener('submit', function (event) {
       event.preventDefault();
       var settings = readSettingsForm('mset');
+      var error = $('mset-error');
+      if (settings.categories.length === 0) { error.textContent = 'Elige al menos una categoría.'; error.hidden = false; return; }
+      error.hidden = true;
       shell.sendAction('settings', settings, {
         button: $('mset-form').querySelector('button[type="submit"]'),
         onSuccess: function (dto) {
-          setDirty(false);
+          ui.settingsDirty = false;
+          $('mset-draft').hidden = true;
           ui.settingsSaved = null;
           renderLobby(dto);
           shell.announce('Configuración guardada: ' + settingsSummary(dto.settings));
         },
       });
     });
-    $('mill-order-undo').addEventListener('click', function () {
-      ui.picked.pop();
+    // Consola del anfitrión.
+    $('mc-pause').addEventListener('click', function () {
       var dto = shell.state.lastDto;
-      if (dto && dto.fastest) renderOrderPicker(dto.fastest);
+      act(dto && dto.paused ? 'resume' : 'pause', $('mc-pause'));
     });
-    $('mill-order-send').addEventListener('click', function () {
-      if (ui.picked.length !== 4) return;
-      shell.sendAction('order', { order: ui.picked.slice() }, { button: $('mill-order-send') });
+    $('mc-next').addEventListener('click', function () { act('next', $('mc-next')); });
+    $('mc-skip').addEventListener('click', function () { act('skip', $('mc-skip')); });
+    $('mc-change').addEventListener('click', function () { askConsole('¿Cambiar de concursante? Conserva sus puntos y se sortea otro.', 'forceChange'); });
+    $('mc-finish').addEventListener('click', function () { askConsole('¿Finalizar la partida ahora y mostrar el podio?', 'finish'); });
+    $('mc-reset').addEventListener('click', function () { askConsole('¿Reiniciar el juego? Todos vuelven a la sala de espera y se borran los puntos.', 'reset'); });
+    $('mc-confirm-no').addEventListener('click', function () { $('mc-confirm').hidden = true; ui.pendingConfirm = null; });
+    $('mc-confirm-yes').addEventListener('click', function () {
+      var action = ui.pendingConfirm;
+      $('mc-confirm').hidden = true;
+      ui.pendingConfirm = null;
+      if (action) act(action, $('mc-confirm-yes'));
     });
+    // Concursante.
     $('mill-confirm').addEventListener('click', function () {
       if (ui.selection === null) return;
       $('mill-confirm-text').textContent = '¿Confirmas tu respuesta ' + LETTERS[ui.selection] + '? Después no se puede cambiar.';
@@ -653,16 +782,10 @@
       $('mill-confirm-panel').hidden = true;
       shell.sendAction('confirm', { option: ui.selection }, { button: $('mill-confirm-yes') });
     });
-    $('mill-walk').addEventListener('click', function () { $('mill-walk-panel').hidden = false; $('mill-walk-yes').focus(); });
-    $('mill-walk-no').addEventListener('click', function () { $('mill-walk-panel').hidden = true; $('mill-walk').focus(); });
-    $('mill-walk-yes').addEventListener('click', function () {
-      $('mill-walk-panel').hidden = true;
-      shell.sendAction('walkAway', null, { button: $('mill-walk-yes') });
-    });
     $('ll-fifty').addEventListener('click', function () {
       shell.sendAction('fiftyFifty', null, { button: $('ll-fifty'), onSuccess: function () { shell.announce('50:50: se eliminaron dos opciones incorrectas.'); } });
     });
-    $('ll-audience').addEventListener('click', function () { shell.sendAction('askAudience', null, { button: $('ll-audience') }); });
+    $('ll-audience').addEventListener('click', function () { act('askAudience', $('ll-audience')); });
     $('ll-friend').addEventListener('click', function () { $('ll-friend-pick').hidden = false; $('ll-friend-target').focus(); });
     $('ll-friend-cancel').addEventListener('click', function () { $('ll-friend-pick').hidden = true; $('ll-friend').focus(); });
     $('ll-friend-go').addEventListener('click', function () {
@@ -670,18 +793,14 @@
       shell.sendAction('callFriend', { playerId: $('ll-friend-target').value }, { button: $('ll-friend-go') });
     });
     $('mill-friend-send').addEventListener('click', function () {
-      var dto = shell.state.lastDto;
-      if (!dto || !dto.question || dto.question.myPrediction === null) return;
-      shell.sendAction('friendSuggest', { option: dto.question.myPrediction, comment: $('mill-friend-comment').value }, {
+      if (ui.friendChoice === undefined) return;
+      shell.sendAction('friendSuggest', { option: ui.friendChoice, comment: $('mill-friend-comment').value }, {
         button: $('mill-friend-send'),
-        onSuccess: function () { $('mill-friend-comment').value = ''; shell.announce('Sugerencia enviada.'); },
+        onSuccess: function () { $('mill-friend-comment').value = ''; ui.friendChoice = undefined; shell.announce('Sugerencia enviada.'); },
       });
     });
-    $('mill-end-ladder').addEventListener('click', function () { shell.sendAction('endLadder', null, { button: $('mill-end-ladder') }); });
-    $('mill-next').addEventListener('click', function () { shell.sendAction('next', null, { button: $('mill-next') }); });
-    $('mill-continue').addEventListener('click', function () { shell.sendAction('continue', null, { button: $('mill-continue') }); });
-    $('mill-play-again').addEventListener('click', function () { shell.sendAction('playAgain', null, { button: $('mill-play-again') }); });
-    $('mill-leave').addEventListener('click', function () { shell.sendAction('leave', null, { button: $('mill-leave') }); });
+    $('mill-play-again').addEventListener('click', function () { act('playAgain', $('mill-play-again')); });
+    $('mill-leave').addEventListener('click', function () { act('leave', $('mill-leave')); });
   }
 
   window.MillonarioUI = {
@@ -690,8 +809,8 @@
     PHASE_ICONS: PHASE_ICONS,
     init: init,
     render: render,
+    leave: leave,
     phaseMessage: phaseMessage,
     readCreateSettings: function () { return readSettingsForm('mcreate'); },
-    isLadderPhase: function (phase) { return ['question', 'lifeline', 'reveal', 'roundEnd'].indexOf(phase) !== -1; },
   };
 })();

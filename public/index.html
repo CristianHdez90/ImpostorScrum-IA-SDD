@@ -33,6 +33,9 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/><path d="M11 13l9-9"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
     <symbol id="i-split" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><path d="M16 7v10M13 7h6M13 17h6"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></symbol>
@@ -42,6 +45,7 @@
   <header class="topbar">
     <p class="brand"><svg class="icon brand-icon" aria-hidden="true"><use href="#i-mask"/></svg> Juegos Ágiles</p>
     <div class="topbar-right">
+    <button type="button" id="sound-toggle" class="btn btn-ghost btn-small sound-toggle" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use id="sound-icon" href="#i-sound-off"/></svg><span id="sound-label">Sonido desactivado</span></button>
     <div id="room-chip" class="room-chip" hidden>
       <span class="room-chip-text"><span class="room-chip-label">Código de sala</span><span id="room-chip-code" class="room-chip-code"></span></span>
       <button type="button" id="share-room" class="btn btn-secondary btn-small"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span id="share-room-text">Compartir</span></button>
@@ -100,10 +104,10 @@
             <span class="ladder-step">21</span>
           </div>
           <h2 id="gc-millonario-title" class="game-card-title">Millonario Ágil</h2>
-          <p class="game-card-text">El más rápido sube a la silla caliente y responde una escalera de preguntas sobre Scrum, QA, DevOps e IA. El resto juega como público.</p>
+          <p class="game-card-text">Concurso de preguntas para eventos: el anfitrión proyecta la pantalla principal y hasta 50 participantes juegan desde el móvil.</p>
           <ul class="game-card-tags" aria-label="Características de Millonario Ágil">
-            <li><svg class="icon icon-mint" aria-hidden="true"><use href="#i-bolt"/></svg>Dedo más rápido</li>
-            <li><svg class="icon icon-violet" aria-hidden="true"><use href="#i-split"/></svg>Comodines</li>
+            <li><svg class="icon icon-mint" aria-hidden="true"><use href="#i-users"/></svg>Hasta 50 jugadores</li>
+            <li><svg class="icon icon-violet" aria-hidden="true"><use href="#i-sound"/></svg>Con sonido</li>
             <li><svg class="icon icon-gold" aria-hidden="true"><use href="#i-trophy"/></svg>Podio</li>
           </ul>
           <button type="button" class="btn btn-primary btn-block" data-game="millonario"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Jugar a Millonario Ágil</button>
@@ -150,14 +154,14 @@
         <p class="hero-tag" data-game-only="millonario" hidden><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Millonario Ágil · Preguntas de dificultad creciente</p>
         <h1 id="create-title" class="hero-title" tabindex="-1"><span data-game-only="farsante">¿Quién está <span class="hero-accent">fingiendo</span>?</span><span data-game-only="millonario" hidden>¿Cuánto sabe <span class="hero-accent">tu equipo</span>?</span></h1>
         <p class="hero-lead" data-game-only="farsante">Todos conocen la palabra secreta… excepto uno. Den pistas, debatan y voten para descubrir al farsante.</p>
-        <p class="hero-lead" data-game-only="millonario" hidden>El más rápido en ordenar sube a la silla caliente y responde una escalera de preguntas. El resto es público: también responde en secreto y suma puntos.</p>
+        <p class="hero-lead" data-game-only="millonario" hidden>Tú presentas en la pantalla principal; tu equipo entra desde el móvil. El sorteo elige quién pasa a la silla caliente y cada uno juega hasta fallar. Música, geografía, películas, historia y temas ágiles.</p>
         <ul class="hero-features" aria-label="Características" data-game-only="farsante">
           <li><svg class="icon icon-mint" aria-hidden="true"><use href="#i-bolt"/></svg>En tiempo real</li>
           <li><svg class="icon icon-violet" aria-hidden="true"><use href="#i-lock"/></svg>Votación secreta</li>
           <li><svg class="icon icon-gold" aria-hidden="true"><use href="#i-trophy"/></svg>Rondas con podio</li>
         </ul>
         <ul class="hero-features" aria-label="Características" data-game-only="millonario" hidden>
-          <li><svg class="icon icon-mint" aria-hidden="true"><use href="#i-bolt"/></svg>Dedo más rápido</li>
+          <li><svg class="icon icon-mint" aria-hidden="true"><use href="#i-users"/></svg>De 3 a 50 jugadores</li>
           <li><svg class="icon icon-violet" aria-hidden="true"><use href="#i-split"/></svg>50:50, público y llamada</li>
           <li><svg class="icon icon-gold" aria-hidden="true"><use href="#i-trophy"/></svg>Rondas con podio</li>
         </ul>
@@ -203,26 +207,21 @@
           </div>
           <fieldset class="settings-fieldset" data-game-only="millonario" hidden>
             <legend>Configuración de la partida</legend>
+            <fieldset class="category-fieldset">
+              <legend>Categorías de preguntas</legend>
+              <div id="mcreate-categories" class="category-grid"></div>
+            </fieldset>
             <div class="settings-grid settings-grid-2">
               <div class="field">
-                <label for="mcreate-bank">Banco de preguntas</label>
-                <select id="mcreate-bank"></select>
-              </div>
-              <div class="field">
-                <label for="mcreate-ladder">Preguntas por escalera</label>
+                <label for="mcreate-ladder">Preguntas máximas por concursante</label>
                 <select id="mcreate-ladder"></select>
-              </div>
-              <div class="field">
-                <label for="mcreate-rounds">Rondas</label>
-                <select id="mcreate-rounds" aria-describedby="mcreate-capacity"></select>
               </div>
               <div class="field">
                 <label for="mcreate-qtime">Tiempo por pregunta</label>
                 <select id="mcreate-qtime"></select>
               </div>
             </div>
-            <p id="mcreate-capacity" class="help"></p>
-            <p class="help">Cada ronda, el más rápido en ordenar pasa a la silla caliente. Podrás cambiar la configuración en la sala de espera.</p>
+            <p class="help">Tú presentas y no juegas. Cada participante pasa una vez a la silla caliente, en orden aleatorio, y sigue hasta fallar. Hasta 50 participantes.</p>
           </fieldset>
           <p id="create-error" class="alert alert-error" role="alert" hidden></p>
           <button type="submit" class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Crear sala</button>
@@ -277,25 +276,21 @@
             <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Configuración</h2>
             <p id="mset-summary" class="summary-line"></p>
             <form id="mset-form" novalidate hidden>
+              <fieldset class="category-fieldset">
+                <legend>Categorías de preguntas</legend>
+                <div id="mset-categories" class="category-grid"></div>
+              </fieldset>
               <div class="settings-grid settings-grid-2">
                 <div class="field">
-                  <label for="mset-bank">Banco de preguntas</label>
-                  <select id="mset-bank"></select>
-                </div>
-                <div class="field">
-                  <label for="mset-ladder">Preguntas por escalera</label>
+                  <label for="mset-ladder">Preguntas máximas por concursante</label>
                   <select id="mset-ladder"></select>
-                </div>
-                <div class="field">
-                  <label for="mset-rounds">Rondas</label>
-                  <select id="mset-rounds" aria-describedby="mset-capacity"></select>
                 </div>
                 <div class="field">
                   <label for="mset-qtime">Tiempo por pregunta</label>
                   <select id="mset-qtime"></select>
                 </div>
               </div>
-              <p id="mset-capacity" class="help"></p>
+              <p id="mset-error" class="field-error" hidden></p>
               <p id="mset-draft" class="draft-note" hidden>Cambios sin guardar</p>
               <button type="submit" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Guardar configuración</button>
             </form>
@@ -548,56 +543,64 @@
           </div>
         </section>
 
-        <!-- Millonario Ágil: todas sus fases en una sola vista -->
-        <section id="view-mill" class="view" aria-labelledby="mill-title" hidden>
-          <p id="mill-round" class="eyebrow-round"></p>
-          <h1 id="mill-title" tabindex="-1">Millonario Ágil</h1>
-
-          <!-- Dedo más rápido -->
-          <div id="mill-fastest" class="card" hidden>
-            <p id="mill-fastest-attempt" class="alert alert-info" hidden>Nadie acertó la anterior: va otra pregunta.</p>
-            <div id="mill-countdown" class="spotlight spotlight-center">
-              <p class="spotlight-label">Prepárate: empieza en</p>
-              <p id="mill-countdown-num" class="countdown-big" aria-live="off"></p>
-              <p class="spotlight-meta">Todos ven la pregunta a la vez. Gana quien ordene bien en menos tiempo.</p>
+        <!-- Millonario Ágil: escenario (proyectable en la pantalla del anfitrión) -->
+        <section id="view-mill" class="view mill-view" aria-labelledby="mill-title" hidden>
+          <div id="mill-console" class="mill-console" role="toolbar" aria-label="Consola del anfitrión" hidden>
+            <p id="mill-stats" class="mill-stats"></p>
+            <div class="mill-console-buttons">
+              <button type="button" id="mc-pause" class="btn btn-secondary btn-small"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span id="mc-pause-label">Pausar</span></button>
+              <button type="button" id="mc-next" class="btn btn-secondary btn-small"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Continuar</button>
+              <button type="button" id="mc-skip" class="btn btn-secondary btn-small"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Saltar pregunta</button>
+              <button type="button" id="mc-change" class="btn btn-secondary btn-small"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Cambiar concursante</button>
+              <button type="button" id="mc-finish" class="btn btn-danger btn-small"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Finalizar partida</button>
+              <button type="button" id="mc-reset" class="btn btn-danger btn-small"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>Reiniciar juego</button>
             </div>
-            <div id="mill-fastest-play" hidden>
-              <p id="mill-fastest-prompt" class="mill-prompt"></p>
-              <p id="mill-order-status" class="help" aria-live="polite"></p>
-              <div id="mill-order-items" class="order-items"></div>
-              <ol id="mill-order-picked" class="order-picked" aria-label="Tu orden"></ol>
+            <div id="mc-confirm" class="confirm-panel" hidden>
+              <p id="mc-confirm-text"></p>
               <div class="inline">
-                <button type="button" id="mill-order-send" class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>Confirmar orden</button>
-                <button type="button" id="mill-order-undo" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Deshacer</button>
+                <button type="button" id="mc-confirm-yes" class="btn btn-danger btn-small">Confirmar</button>
+                <button type="button" id="mc-confirm-no" class="btn btn-secondary btn-small">Cancelar</button>
               </div>
             </div>
-            <p id="mill-fastest-sent" class="listen-box" hidden></p>
-            <p id="mill-fastest-progress" class="help"></p>
-            <p class="spotlight-meta">Tiempo restante: <strong data-countdown></strong></p>
           </div>
 
-          <!-- Resultado del dedo más rápido -->
-          <div id="mill-fastest-result" class="card" hidden>
-            <p id="mill-fr-headline" class="mill-headline"></p>
-            <p id="mill-fr-note" class="help" hidden></p>
-            <h2 class="card-title result-subtitle-small">Orden correcto</h2>
-            <ol id="mill-fr-correct" class="order-picked is-static"></ol>
-            <p id="mill-fr-expl" class="help"></p>
-            <h2 class="card-title result-subtitle-small">Tiempos</h2>
-            <ul id="mill-fr-rows" class="fr-rows"></ul>
+          <p id="mill-paused" class="mill-paused" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Partida en pausa</p>
+          <h1 id="mill-title" class="visually-hidden" tabindex="-1">Millonario Ágil</h1>
+
+          <!-- Mi estado (participantes) -->
+          <div id="mill-me" class="mill-me" hidden></div>
+
+          <!-- Sorteo del concursante -->
+          <div id="mill-selecting" class="stage stage-selecting" hidden>
+            <p class="stage-kicker">Sorteando concursante…</p>
+            <p id="mill-roller" class="roller" aria-hidden="true"></p>
+            <p class="stage-sub">Prepárate: puede ser tu turno.</p>
           </div>
 
-          <!-- Pregunta (concursante y público) -->
-          <div id="mill-question" class="card" hidden>
-            <div class="q-meta">
+          <!-- Presentación del concursante -->
+          <div id="mill-intro" class="stage stage-intro" hidden>
+            <p class="stage-kicker">Pasa a la silla caliente</p>
+            <p id="mill-intro-name" class="intro-name"></p>
+            <dl class="intro-stats">
+              <div><dt>Puntaje</dt><dd id="mill-intro-points"></dd></div>
+              <div><dt>Posición provisional</dt><dd id="mill-intro-rank"></dd></div>
+              <div><dt>Respuestas correctas</dt><dd id="mill-intro-correct"></dd></div>
+            </dl>
+          </div>
+
+          <!-- Pregunta -->
+          <div id="mill-question" class="stage stage-question" hidden>
+            <div class="q-top">
+              <span id="mill-q-category" class="q-chip"></span>
               <span id="mill-q-level" class="q-stake"></span>
-              <span class="q-timer"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><strong data-countdown></strong></span>
+              <span id="mill-q-who" class="q-who"></span>
+              <div class="timer-ring" id="mill-ring" aria-hidden="true"><span id="mill-ring-num"></span></div>
             </div>
-            <p id="mill-q-safe" class="help"></p>
+            <p class="visually-hidden">Tiempo restante: <span data-countdown></span></p>
             <p id="mill-q-lifeline" class="listen-box" hidden></p>
             <p id="mill-q-text" class="mill-question-text"></p>
             <fieldset class="answers-fieldset">
-              <legend class="visually-hidden">Opciones de respuesta</legend>
+              <legend id="mill-q-legend" class="visually-hidden">Opciones de respuesta</legend>
               <div id="mill-q-options" class="answer-grid"></div>
             </fieldset>
             <div id="mill-audience-result" class="bars-box" hidden></div>
@@ -608,11 +611,13 @@
                 <p id="mill-friend-help" class="help"></p>
                 <div class="field">
                   <label for="mill-friend-comment">Comentario para quien te llamó (opcional)</label>
-                  <input id="mill-friend-comment" type="text" maxlength="160" autocomplete="off">
+                  <input id="mill-friend-comment" type="text" maxlength="120" autocomplete="off">
                 </div>
                 <button type="button" id="mill-friend-send" class="btn btn-primary"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>Enviar sugerencia</button>
               </div>
             </div>
+
+            <div id="mill-vote-box" class="listen-box" hidden></div>
 
             <div id="mill-contestant-actions" hidden>
               <div class="confirm-row">
@@ -642,76 +647,27 @@
                   <button type="button" id="ll-friend-cancel" class="btn btn-secondary">Cancelar</button>
                 </div>
               </div>
-              <div class="walk-row">
-                <button type="button" id="mill-walk" class="btn btn-ghost"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg><span id="mill-walk-label">Retirarse</span></button>
-                <div id="mill-walk-panel" class="confirm-panel" hidden>
-                  <p>¿Seguro que quieres retirarte? Te llevas lo acumulado y termina tu escalera.</p>
-                  <div class="inline">
-                    <button type="button" id="mill-walk-yes" class="btn btn-danger">Sí, retirarme</button>
-                    <button type="button" id="mill-walk-no" class="btn btn-secondary">Seguir jugando</button>
-                  </div>
-                </div>
-              </div>
             </div>
-
-            <div id="mill-audience-actions" hidden>
-              <p id="mill-predict-status" class="listen-box"></p>
-            </div>
-            <p id="mill-predict-count" class="help"></p>
-            <button type="button" id="mill-end-ladder" class="btn btn-danger btn-small" hidden>Terminar su escalera (conserva el seguro)</button>
+            <p id="mill-watch" class="help mill-watch" hidden>Mira la pantalla principal y espera tu turno.</p>
           </div>
 
-          <!-- Revelación -->
-          <div id="mill-reveal" hidden>
-            <div id="mill-rv-banner" class="result-banner mill-banner" data-result="good">
-              <div class="result-heading">
-                <p id="mill-rv-title" class="mill-headline"></p>
-                <p id="mill-rv-detail" class="result-lead"></p>
-              </div>
+          <!-- Respuesta -->
+          <div id="mill-answer" class="stage stage-answer" hidden>
+            <div id="mill-ans-banner" class="answer-banner" data-result="correct">
+              <p id="mill-ans-title" class="answer-title"></p>
+              <p id="mill-ans-detail" class="answer-detail"></p>
             </div>
-            <div class="card">
-              <p id="mill-rv-question" class="mill-question-text"></p>
-              <div id="mill-rv-options" class="answer-grid"></div>
-              <p id="mill-rv-expl" class="lead reveal-expl"></p>
-              <p id="mill-rv-source" class="help"></p>
-              <p id="mill-rv-mine" class="listen-box" hidden></p>
-              <p id="mill-rv-hits" class="help"></p>
-              <div id="mill-rv-bars" class="bars-box" hidden></div>
-              <button type="button" id="mill-next" class="btn btn-primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="mill-next-label">Siguiente pregunta</span></button>
-            </div>
+            <p id="mill-ans-question" class="mill-question-text"></p>
+            <div id="mill-ans-options" class="answer-grid"></div>
+            <p id="mill-ans-expl" class="lead"></p>
           </div>
 
-          <!-- Fin de ronda -->
-          <div id="mill-roundend" hidden>
-            <div id="mill-re-banner" class="result-banner mill-banner" data-result="good">
-              <span class="result-icon" aria-hidden="true"><svg class="icon"><use href="#i-trophy"/></svg></span>
-              <div class="result-heading">
-                <p id="mill-re-title" class="mill-headline"></p>
-                <p id="mill-re-detail" class="result-lead"></p>
-              </div>
-            </div>
-            <div class="card next-round-card next-round-top">
-              <p class="requirement"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span id="mill-re-next">La siguiente ronda empieza en </span><strong data-countdown></strong>.</p>
-              <button type="button" id="mill-continue" class="btn btn-primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="mill-continue-label">Continuar</span></button>
-            </div>
-            <div class="card reflection-card">
-              <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Para conversar</h2>
-              <p id="mill-re-topic" class="reflection-question"></p>
-              <p id="mill-re-topic-expl" class="lead"></p>
-              <p class="help">¿Cómo aplica esto en nuestro equipo?</p>
-            </div>
-          </div>
-
-          <!-- Final de la serie -->
-          <div id="mill-final" hidden>
-            <section class="podium-area" aria-labelledby="mill-podium-title">
-              <h2 id="mill-podium-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg>Podio</h2>
-              <ol id="mill-podium" class="podium"></ol>
-              <h3 class="ranking-title">Clasificación (escalera + público)</h3>
-              <ol id="mill-ranking" class="ranking"></ol>
-            </section>
+          <!-- Final -->
+          <div id="mill-final" class="stage stage-final" hidden>
+            <p class="stage-kicker">¡Fin del juego!</p>
+            <ol id="mill-podium" class="podium"></ol>
             <div class="inline finish-actions">
-              <button type="button" id="mill-play-again" class="btn btn-primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Jugar otra serie</button>
+              <button type="button" id="mill-play-again" class="btn btn-primary" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Jugar de nuevo</button>
               <button type="button" id="mill-leave" class="btn btn-ghost"><svg class="icon" aria-hidden="true"><use href="#i-exit"/></svg>Salir de la sala</button>
             </div>
           </div>
@@ -743,11 +699,16 @@
           <button type="button" id="toggle-card" class="btn btn-secondary" aria-expanded="false" aria-controls="card-content"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg><span id="toggle-card-text">Ver mi carta</span></button>
         </section>
 
-        <section id="mill-ladder-panel" class="card ladder-panel" aria-labelledby="mill-ladder-title" hidden>
-          <h2 id="mill-ladder-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Escalera</h2>
-          <p id="mill-ladder-who" class="help"></p>
-          <ol id="mill-ladder" class="ladder" reversed></ol>
-          <p id="mill-ladder-lifelines" class="help"></p>
+        <section id="mill-rank-panel" class="card mill-side" aria-labelledby="mill-rank-title" hidden>
+          <h2 id="mill-rank-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-trophy"/></svg><span id="mill-rank-heading">Ranking</span></h2>
+          <ol id="mill-rank" class="mill-rank"></ol>
+          <p id="mill-rank-empty" class="help">Todavía nadie ha sumado puntos.</p>
+        </section>
+
+        <section id="mill-hist-panel" class="card mill-side" aria-labelledby="mill-hist-title" hidden>
+          <h2 id="mill-hist-title" class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Historial</h2>
+          <ol id="mill-hist" class="mill-hist"></ol>
+          <p id="mill-hist-empty" class="help">Aquí aparecerá cada concursante al terminar su turno.</p>
         </section>
 
         <section id="table-panel" class="card table-panel" aria-labelledby="table-title" hidden>
@@ -780,6 +741,8 @@
 
   <script src="/vendor/qrcode.js"></script>
   <script src="/word-themes.js"></script>
+  <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+  <script src="/sounds.js"></script>
   <script src="/millonario.js"></script>
   <script src="/app.js"></script>
 </body>

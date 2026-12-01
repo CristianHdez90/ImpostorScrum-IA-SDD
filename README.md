@@ -1,9 +1,9 @@
 # Juegos Ágiles: Farsante Scrum y Millonario Ágil
 
-Juegos web multijugador para retrospectivas de equipo, de 3 a 12 participantes y sin registro. La portada es un menú para elegir el juego; las salas, la invitación (código, enlace y QR), la sesión y la sincronización son comunes.
+Juegos web multijugador para equipos, sin registro: Farsante Scrum de 3 a 12 participantes y Millonario Ágil de 3 a 50. La portada es un menú para elegir el juego; las salas, la invitación (código, enlace y QR), la sesión y la sincronización son comunes.
 
 - **Farsante Scrum** (SPEC-FEAT-001…010): grupos de palabras editables, roles secretos, pistas por turnos, debate, votación secreta con cuórum, adivinanza del impostor, reflexión Scrum, rondas con podio.
-- **Millonario Ágil** (SPEC-FEAT-011): dedo más rápido para elegir quién va a la silla caliente, escalera de preguntas sobre Scrum, agilidad, QA, DevOps e IA con dos seguros, comodines 50:50, consulta al público y llamada a un compañero, predicciones del público con puntos, rondas con podio.
+- **Millonario Ágil** (SPEC-FEAT-011 y 012): concurso presentado. El anfitrión no juega: proyecta su pantalla y maneja una consola (pausar, saltar pregunta, cambiar concursante, finalizar). De 3 a 50 participantes juegan desde el móvil; el concursante se sortea con suspenso, responde una escalera de preguntas con 30 s por pregunta y comodines 50:50, público y llamada; ranking en vivo, historial y podio final con sonidos sintetizados.
 
 - Gobernanza y diseño: [`docs/README.md`](docs/README.md) · Constitución 1.0.0 ratificada · [SPEC-FEAT-001](docs/specs/SPEC-FEAT-001-salas-e-invitaciones.md)
 - Stack (ADR-0001): HTML/CSS/JavaScript sin framework, Node.js 22+, Upstash Redis REST con `fetch` nativo, Vercel.
@@ -42,10 +42,13 @@ Al crear la sala (y después, en la sala de espera, solo el anfitrión) se elige
 
 ### Millonario Ágil
 
-Al crear la sala (y en la sala de espera, solo el anfitrión) se eligen el **banco de preguntas** (Mixto, Scrum, Agilidad y Kanban, QA y pruebas, DevOps, IA para equipos), las **rondas** (1–12), las **preguntas por escalera** (5, 10 o 15) y el **tiempo por pregunta** (progresivo 20/30/45 s o fijo). La aplicación no deja elegir más rondas de las que el banco cubre sin repetir preguntas. Los bancos están en `lib/millonario/bank.js` (solo servidor) y deben revisarse antes de usarlos en producción.
+Al crear la sala (y en la sala de espera, solo el anfitrión) se eligen las **categorías** (Música, Geografía, Películas taquilleras, Historia y los temas ágiles: Scrum, Agilidad y Kanban, QA y pruebas, DevOps, IA para equipos), las **preguntas por concursante** (5, 10 o 15) y el **tiempo por pregunta** (20, 30, 45 o 60 s). Los bancos están en `lib/millonario/bank.js` y `bank-cultura.js` (solo servidor) y deben revisarse antes de usarlos en producción.
+
+Para jugar con un grupo grande: abre la sala como anfitrión en el computador conectado al televisor o proyector y activa el sonido; los participantes entran con el QR desde el móvil. Con 50 personas, en Vercel cada móvil consulta el estado cada 1,5 s: revisa el plan de Upstash antes (ver SPEC-FEAT-012 §04).
 
 ## Recursos de terceros
 
+- **Sonidos de Millonario Ágil:** sintetizados en el navegador con Web Audio (`public/sounds.js`); no hay archivos de audio de terceros.
 - **DM Sans** (fuente variable, subconjunto latino), licencia SIL OFL 1.1: `public/fonts/` (`DM-Sans-OFL.txt`). Se aloja en el propio sitio porque la CSP no permite fuentes externas.
 - **qrcode-generator** (MIT): se copia a `public/vendor/` al compilar.
 

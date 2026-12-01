@@ -84,4 +84,10 @@
 | T-031 | Serie, «Continuar», podio, reinicio, acciones de otra ronda (`STALE_GAME`) | `tests/unit/millonario.test.js`, API | Verde |
 | T-032 | Menú, configuración, ronda completa en 3 navegadores hasta el podio | `tests/e2e/millonario.spec.js` (escritorio y móvil) | Verde |
 
-Totales: `npm test` **109/109**; E2E **54/54**; `npm run check` 25/25; lint sin errores. Entorno en la nube de la sesión, Chrome del sistema. No ejecutado: CI de GitHub, Preview y Production, lector de pantalla, contraste medido y revisión editorial de las preguntas.
+| T-033 | SPEC-012: el anfitrión no juega ni ve la respuesta antes de revelarla; capacidad 3–50 | `tests/unit/millonario.test.js` | Verde |
+| T-034 | Sorteo sin revelar al elegido; aciertos, fallo, tiempo agotado, historial | unitarias, `tests/integration/api-millonario.test.js`, E2E | Verde |
+| T-035 | Ranking con desempate (puntos, aciertos, tiempo) y podio | unitarias + E2E | Verde |
+| T-036 | Consola: pausa, continuar, saltar, cambiar, finalizar, reiniciar, jugar de nuevo | unitarias + E2E | Verde |
+| T-037 | Comodines (sin llamar al anfitrión), botón de sonido, opciones públicas = servidor | unitarias + `tests/e2e/millonario.spec.js` | Verde |
+
+Totales (2026-11-30): `npm test` **111/111**; E2E **56/56** (escritorio y móvil); `npm run check` 27/27; lint sin errores. Entorno en la nube de la sesión, Chrome del sistema. No ejecutado: CI de GitHub, Preview y Production, prueba con 50 móviles reales, lector de pantalla, contraste medido y revisión editorial de las preguntas.

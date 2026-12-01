@@ -1,6 +1,6 @@
 'use strict';
 
-/** Millonario Ágil: banco, escalera, dedo más rápido, comodines, público, rondas y privacidad. */
+/** Millonario Ágil (SPEC-FEAT-012): banco, anfitrión presentador, sorteo, turnos, consola, comodines y privacidad. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,9 +13,9 @@ const { projectRoom } = require('../../lib/projection');
 
 const NOW = 1_763_478_000_000;
 const S = 1000;
-const first = () => 0; // aleatoriedad determinista: siempre el primer elemento
+const first = () => 0; // aleatoriedad determinista
 
-function room(names = ['Ana', 'Luis', 'Eva'], settings = { ...mconfig.DEFAULT_SETTINGS, rounds: 2 }) {
+function room(names = ['Ana', 'Luis', 'Eva', 'Pablo'], settings = mconfig.DEFAULT_SETTINGS) {
   const [hostName, ...rest] = names;
   const doc = createRoomDoc({ code: 'BCDFG', now: NOW, gameType: 'millonario', settings, host: { id: 'p_0', name: hostName, key: hostName.toLowerCase(), tokenHash: 'h' } });
   rest.forEach((name, i) => addPlayer(doc, { id: `p_${i + 1}`, name, key: name.toLowerCase(), tokenHash: 'h' }, NOW));
@@ -24,263 +24,215 @@ function room(names = ['Ana', 'Luis', 'Eva'], settings = { ...mconfig.DEFAULT_SE
 const presenceOf = (doc, at = NOW) => Object.fromEntries(doc.players.map((p) => [p.id, at]));
 const errCode = (fn) => { try { fn(); } catch (e) { assert.ok(e instanceof DomainError, e); return e.code; } return null; };
 const project = (doc, meId, now = NOW) => projectRoom({ doc, version: 1, presence: presenceOf(doc, now), meId, now, syncMode: 'poll' });
+const host = (doc) => ({ actorId: doc.hostId, gameId: doc.game.gameId });
 
-/** Inicia y lleva a la silla caliente a `winnerId` acertando el orden más rápido. */
-function toHotSeat(doc, winnerId, at = NOW) {
+/** Inicia y avanza el sorteo y la presentación hasta la primera pregunta. */
+function toQuestion(doc, at = NOW) {
   if (doc.phase === 'lobby') m.startGame(doc, { actorId: doc.hostId, presence: presenceOf(doc, at), now: at, randomInt: first });
-  const f = doc.game.fastest;
-  const start = f.startsAt;
-  doc.players.forEach((p, i) => {
-    const order = p.id === winnerId ? f.correct : [...f.correct].reverse();
-    m.submitOrder(doc, { actorId: p.id, gameId: doc.game.gameId, order, now: start + (p.id === winnerId ? 500 : 900 + i), randomInt: first });
-  });
-  assert.equal(doc.phase, 'fastestResult');
-  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.equal(doc.phase, 'selecting');
+  m.advance(doc, doc.game.phaseEndsAt, first); // → intro
+  assert.equal(doc.phase, 'intro');
+  m.advance(doc, doc.game.phaseEndsAt, first); // → question
   assert.equal(doc.phase, 'question');
   return doc.game.phaseStartedAt;
 }
-
 const answerOf = (doc) => doc.game.ladder.current.answer;
 const wrongOf = (doc) => [0, 1, 2, 3].find((i) => i !== answerOf(doc) && !doc.game.ladder.current.removed.includes(i));
+const contestant = (doc) => doc.game.contestantId;
 
-test('banco: estructura válida, solo en el servidor y escalera Fibonacci con dos seguros', () => {
+test('banco: 4 categorías de cultura general con 50 preguntas (60/30/10) y 5 ágiles; solo en el servidor', () => {
   assert.deepEqual(bank.validateBanks(), []);
-  assert.equal(bank.getBank('mixto').questions.length, 90);
+  for (const id of ['musica', 'geografia', 'peliculas', 'historia']) {
+    const qs = bank.questionsOf(id);
+    assert.equal(qs.length, 50, id);
+    assert.deepEqual([1, 2, 3].map((d) => qs.filter((q) => q.difficulty === d).length), [30, 15, 5], id);
+  }
   assert.deepEqual(bank.ladderValues(10), [1, 2, 3, 5, 8, 13, 21, 34, 55, 89]);
-  assert.deepEqual(bank.safeLevels(10), [3, 7]);
-  assert.deepEqual(bank.difficultyPlan(10), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
-  assert.equal(bank.maxRounds('mixto', 10), 7);
-  assert.equal(bank.maxRounds('scrum', 10), 1);
-  // Ningún archivo público contiene las respuestas del banco (TM: filtración).
+  // Ningún archivo público contiene preguntas del banco.
   const publicDir = path.join(__dirname, '../../public');
-  const files = fs.readdirSync(publicDir).filter((f) => /\.(js|html)$/u.test(f));
-  const publicText = files.map((f) => fs.readFileSync(path.join(publicDir, f), 'utf8')).join('\n');
-  for (const q of bank.getBank('mixto').questions.slice(0, 40)) {
-    assert.ok(!publicText.includes(q.text), `pregunta en public/: ${q.id}`);
+  const publicText = fs.readdirSync(publicDir).filter((f) => /\.(js|html)$/u.test(f)).map((f) => fs.readFileSync(path.join(publicDir, f), 'utf8')).join('\n');
+  for (const id of bank.CATEGORY_IDS) {
+    for (const q of bank.questionsOf(id).slice(0, 10)) assert.ok(!publicText.includes(q.text), `pregunta en public/: ${q.id}`);
   }
 });
 
-test('configuración: listas cerradas y capacidad del banco', () => {
-  assert.deepEqual(m.validateSettings({ bank: 'mixto', rounds: 3, ladder: 10, questionSeconds: 0 }), { bank: 'mixto', rounds: 3, ladder: 10, questionSeconds: 0 });
-  assert.equal(errCode(() => m.validateSettings({ bank: 'otro' })), 'INVALID_SETTINGS');
-  assert.equal(errCode(() => m.validateSettings({ ladder: 7 })), 'INVALID_SETTINGS');
-  assert.equal(errCode(() => m.validateSettings({ extra: 1 })), 'INVALID_SETTINGS');
-  assert.equal(errCode(() => m.validateSettings({ bank: 'scrum', rounds: 2, ladder: 10 })), 'INVALID_SETTINGS', 'el banco no alcanza');
-  const doc = room();
-  assert.equal(errCode(() => m.saveSettings(doc, { actorId: 'p_1', settings: mconfig.DEFAULT_SETTINGS, now: NOW })), 'NOT_HOST');
+test('configuración: categorías, escalera y tiempo validados', () => {
+  assert.deepEqual(m.validateSettings({ categories: ['historia', 'musica'], ladder: 5, questionSeconds: 30 }), { categories: ['musica', 'historia'], ladder: 5, questionSeconds: 30 });
+  assert.equal(errCode(() => m.validateSettings({ categories: [] })), 'INVALID_SETTINGS');
+  assert.equal(errCode(() => m.validateSettings({ categories: ['cocina'] })), 'INVALID_SETTINGS');
+  assert.equal(errCode(() => m.validateSettings({ questionSeconds: 31 })), 'INVALID_SETTINGS');
+  assert.equal(errCode(() => m.validateSettings({ rounds: 2 })), 'INVALID_SETTINGS');
 });
 
-test('dedo más rápido: cuenta atrás, tiempo del servidor, una sola respuesta y rotación', () => {
-  const doc = room(['Ana', 'Luis', 'Eva']);
-  assert.equal(errCode(() => m.startGame(doc, { actorId: 'p_1', presence: presenceOf(doc), now: NOW })), 'NOT_HOST');
-  m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
-  assert.equal(doc.phase, 'fastest');
-  const f = doc.game.fastest;
-  const gameId = doc.game.gameId;
-  // Antes del inicio común no se aceptan respuestas.
-  assert.equal(project(doc, 'p_1').fastest.started, false);
-  assert.equal(errCode(() => m.submitOrder(doc, { actorId: 'p_1', gameId, order: f.correct, now: NOW + 1000 })), 'WRONG_PHASE');
-  assert.equal(errCode(() => m.submitOrder(doc, { actorId: 'p_1', gameId, order: [0, 0, 1, 2], now: f.startsAt + 10 })), 'INVALID_ORDER');
-  // Luis acierta en 2,4 s; Eva acierta en 1,1 s; Ana se equivoca en 0,5 s.
-  m.submitOrder(doc, { actorId: 'p_1', gameId, order: f.correct, now: f.startsAt + 2400 });
-  assert.equal(errCode(() => m.submitOrder(doc, { actorId: 'p_1', gameId, order: f.correct, now: f.startsAt + 2500 })), 'ALREADY_ANSWERED');
-  m.submitOrder(doc, { actorId: 'p_2', gameId, order: f.correct, now: f.startsAt + 1100 });
-  m.submitOrder(doc, { actorId: 'p_0', gameId, order: [...f.correct].reverse(), now: f.startsAt + 500, randomInt: first });
-  assert.equal(doc.phase, 'fastestResult', 'todos respondieron: se resuelve antes del plazo');
-  const result = project(doc, 'p_0').fastest.result;
-  assert.equal(result.winnerName, 'Eva');
-  assert.equal(result.rows.find((r) => r.name === 'Luis').ms, 2400);
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.ladder.contestantId, 'p_2');
+test('el anfitrión no juega: 3 participantes sin contarlo, cupo de 50 y nunca es concursante', () => {
+  const small = room(['Ana', 'Luis', 'Eva']);
+  const view = project(small, 'p_0');
+  assert.equal(view.capacity.count, 2);
+  assert.equal(view.canStart.ok, false, 'faltan participantes: el anfitrión no cuenta');
+  assert.equal(errCode(() => m.startGame(small, { actorId: 'p_0', presence: presenceOf(small), now: NOW })), 'WRONG_PHASE');
 
-  // Rotación: en la ronda 2 Eva acierta más rápido, pero pasa Luis (aún no se sentó).
-  m.resetGame(doc, { actorId: 'p_0', gameId: doc.game.gameId, now: NOW });
-  const doc2 = room(['Ana', 'Luis', 'Eva']);
-  m.startGame(doc2, { actorId: 'p_0', presence: presenceOf(doc2), now: NOW, randomInt: first });
-  doc2.series.seated = ['p_2'];
-  const f2 = doc2.game.fastest;
-  m.submitOrder(doc2, { actorId: 'p_2', gameId: doc2.game.gameId, order: f2.correct, now: f2.startsAt + 300 });
-  m.submitOrder(doc2, { actorId: 'p_1', gameId: doc2.game.gameId, order: f2.correct, now: f2.startsAt + 900 });
-  m.submitOrder(doc2, { actorId: 'p_0', gameId: doc2.game.gameId, order: [...f2.correct].reverse(), now: f2.startsAt + 950, randomInt: first });
-  assert.equal(project(doc2, 'p_0').fastest.result.winnerName, 'Luis');
-});
+  const names = ['Host', ...Array.from({ length: 50 }, (_, i) => `Jugador ${i + 1}`)];
+  const big = room(names);
+  assert.equal(big.players.length, 51);
+  assert.equal(errCode(() => addPlayer(big, { id: 'extra', name: 'Extra', key: 'extra', tokenHash: 'h' }, NOW)), 'ROOM_FULL');
 
-test('D-11 solo se sienta quien ordena bien: sin aciertos se repite con otra pregunta hasta que alguien acierte', () => {
   const doc = room();
   m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
-  m.advance(doc, doc.game.phaseEndsAt, first); // nadie respondió
-  assert.equal(doc.game.fastest.result.repeat, true);
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.deepEqual([doc.phase, doc.game.fastest.attempt], ['fastest', 2]);
-  // Intento 2: Luis acierta 2 de 4 posiciones. No basta: se repite otra vez.
-  let f = doc.game.fastest;
-  const twoRight = [f.correct[0], f.correct[1], f.correct[3], f.correct[2]];
-  m.submitOrder(doc, { actorId: 'p_1', gameId: doc.game.gameId, order: twoRight, now: f.startsAt + 800 });
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.fastest.result.winnerId, null);
-  assert.equal(doc.game.fastest.result.repeat, true);
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.fastest.attempt, 3);
-  // Intento 3: Eva acierta y se sienta.
-  f = doc.game.fastest;
-  m.submitOrder(doc, { actorId: 'p_2', gameId: doc.game.gameId, order: f.correct, now: f.startsAt + 1500 });
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.fastest.result.winnerId, 'p_2');
-  m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.equal(doc.game.ladder.contestantId, 'p_2');
+  assert.equal(doc.match.scores.some((s) => s.playerId === 'p_0'), false);
+  assert.notEqual(contestant(doc), 'p_0');
+  assert.equal(project(doc, 'p_0').me.role, 'host');
 });
 
-test('D-11 con rotación: si solo acierta quien ya se sentó, se repite', () => {
+test('sorteo con suspenso: no revela al elegido hasta la presentación', () => {
   const doc = room();
-  m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
-  doc.series.seated = ['p_0'];
-  const f = doc.game.fastest;
-  m.submitOrder(doc, { actorId: 'p_0', gameId: doc.game.gameId, order: f.correct, now: f.startsAt + 400 });
+  m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: () => 1 });
+  const selecting = project(doc, 'p_1');
+  assert.equal(selecting.phase, 'selecting');
+  assert.equal(selecting.selection.candidates.length, 3);
+  assert.equal(selecting.contestant, null);
+  assert.equal(JSON.stringify(selecting).includes('hotseat'), false);
   m.advance(doc, doc.game.phaseEndsAt, first);
-  assert.deepEqual([doc.game.fastest.result.repeat, doc.game.fastest.result.seatedOnlyCorrect], [true, true]);
+  const intro = project(doc, contestant(doc));
+  assert.equal(intro.phase, 'intro');
+  assert.equal(intro.me.role, 'contestant');
+  assert.equal(intro.contestant.isMe, true);
+  assert.deepEqual([intro.contestant.points, intro.contestant.correct], [0, 0]);
 });
 
-test('escalera: acierto, seguro, fallo con el seguro, y nadie ve la respuesta antes de tiempo', () => {
+test('turno: acierta suma puntos y sigue; falla termina, se registra y se sortea otro', () => {
   const doc = room();
-  toHotSeat(doc, 'p_1');
-  const gameId = doc.game.gameId;
-  for (const meId of ['p_0', 'p_1', 'p_2']) {
+  const asked = toQuestion(doc);
+  const c1 = contestant(doc);
+  const g1 = doc.game.gameId;
+  // Nadie (tampoco el anfitrión) recibe la respuesta antes de tiempo.
+  for (const meId of ['p_0', 'p_1', 'p_2', 'p_3']) {
     const dto = project(doc, meId);
-    const text = JSON.stringify(dto);
-    assert.equal(Object.hasOwn(dto.question, 'answer'), false);
-    assert.ok(!text.includes(bank.questionById(doc.game.ladder.current.questionId).explanation), 'sin explicación antes de revelar');
-    assert.equal(dto.reveal, null);
+    assert.equal(dto.answer, null);
+    assert.ok(!/"correct":\d/u.test(JSON.stringify(dto.question)), `sin respuesta para ${meId}`);
   }
-  assert.equal(errCode(() => m.confirmAnswer(doc, { actorId: 'p_2', gameId, option: 0, now: NOW + 5 * S })), 'NOT_CONTESTANT');
-  // Tres aciertos: alcanza el primer seguro (3 puntos).
-  for (let level = 1; level <= 3; level += 1) {
-    m.confirmAnswer(doc, { actorId: 'p_1', gameId, option: answerOf(doc), now: NOW + 5 * S });
-    assert.equal(doc.phase, 'reveal');
-    assert.equal(project(doc, 'p_0').reveal.result, 'correct');
-    m.nextStep(doc, { actorId: 'p_1', gameId, now: NOW + 6 * S, randomInt: first });
-  }
-  assert.equal(doc.game.ladder.secured, 3);
-  assert.equal(doc.game.ladder.level, 4);
-  // Falla la 4: conserva el seguro.
-  m.confirmAnswer(doc, { actorId: 'p_1', gameId, option: wrongOf(doc), now: NOW + 7 * S });
-  assert.equal(project(doc, 'p_2').reveal.result, 'wrong');
-  m.nextStep(doc, { actorId: 'p_0', gameId, now: NOW + 8 * S, randomInt: first });
-  assert.equal(doc.phase, 'roundEnd');
-  const dto = project(doc, 'p_0');
-  assert.deepEqual([dto.roundEnd.kind, dto.roundEnd.points], ['wrong', 3]);
-  assert.equal(dto.series.scores.find((s) => s.name === 'Luis').ladderPoints, 3);
+  assert.equal(errCode(() => m.confirmAnswer(doc, { actorId: 'p_0', gameId: g1, option: 0, now: asked + S })), 'NOT_CONTESTANT');
+  m.confirmAnswer(doc, { actorId: c1, gameId: g1, option: answerOf(doc), now: asked + 4 * S });
+  assert.equal(doc.phase, 'answer');
+  assert.deepEqual([project(doc, 'p_0').answer.result, project(doc, 'p_0').answer.pointsWon], ['correct', 1]);
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.deepEqual([doc.phase, doc.game.ladder.level], ['question', 2]);
+  const asked2 = doc.game.phaseStartedAt;
+  m.confirmAnswer(doc, { actorId: c1, gameId: g1, option: wrongOf(doc), now: asked2 + 6 * S });
+  assert.equal(project(doc, 'p_0').answer.result, 'wrong');
+  const score = doc.match.scores.find((s) => s.playerId === c1);
+  assert.deepEqual([score.points, score.correct, score.timeMs, score.status], [1, 1, 10 * S, 'done']);
+  assert.equal(doc.match.history[0].reason, 'wrong');
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.equal(doc.phase, 'selecting');
+  assert.notEqual(doc.game.gameId, g1);
+  assert.equal(errCode(() => m.confirmAnswer(doc, { actorId: c1, gameId: g1, option: 0, now: asked2 + 20 * S })), 'STALE_GAME');
+  m.advance(doc, doc.game.phaseEndsAt, first);
+  assert.notEqual(contestant(doc), c1, 'quien ya jugó no vuelve a salir');
 });
 
-test('retirarse conserva lo acumulado; el tiempo agotado cuenta como fallo', () => {
+test('tiempo agotado = respuesta incorrecta con los 30 s contados; sin jugadores disponibles termina la partida', () => {
   const doc = room();
-  toHotSeat(doc, 'p_0');
-  const gameId = doc.game.gameId;
-  m.confirmAnswer(doc, { actorId: 'p_0', gameId, option: answerOf(doc), now: NOW + 5 * S });
-  m.nextStep(doc, { actorId: 'p_0', gameId, now: NOW + 6 * S, randomInt: first });
-  m.confirmAnswer(doc, { actorId: 'p_0', gameId, option: answerOf(doc), now: NOW + 7 * S });
-  m.nextStep(doc, { actorId: 'p_0', gameId, now: NOW + 8 * S, randomInt: first });
-  m.walkAway(doc, { actorId: 'p_0', gameId, now: NOW + 9 * S });
-  assert.deepEqual(doc.game.ladder.outcome, { kind: 'walk', level: 3, points: 2 });
-
-  const doc2 = room();
-  const asked = toHotSeat(doc2, 'p_0');
-  assert.equal(doc2.game.phaseEndsAt - asked, mconfig.PROGRESSIVE_SECONDS[1] * S, 'pregunta fácil: 20 s');
-  m.advance(doc2, doc2.game.phaseEndsAt, first);
-  assert.equal(doc2.game.reveal.result, 'timeout');
-  assert.equal(doc2.game.ladder.outcome.points, 0);
+  for (let turn = 0; turn < 3; turn += 1) {
+    toQuestion(doc, doc.game ? doc.game.phaseStartedAt : NOW);
+    assert.equal(doc.game.phaseEndsAt - doc.game.phaseStartedAt, 30 * S);
+    m.advance(doc, doc.game.phaseEndsAt, first); // se acaba el tiempo
+    assert.equal(doc.game.answer.result, 'timeout');
+    m.advance(doc, doc.game.phaseEndsAt, first); // → siguiente sorteo o final
+  }
+  assert.equal(doc.phase, 'finished');
+  assert.equal(doc.match.complete, true);
+  assert.equal(doc.match.history.length, 3);
+  assert.ok(doc.match.scores.every((s) => s.timeMs === 30 * S));
 });
 
-test('comodines: 50:50 sin revelar la correcta, público con pausa del reloj y llamada privada', () => {
-  const doc = room(['Ana', 'Luis', 'Eva', 'Pablo']);
-  const asked = toHotSeat(doc, 'p_0');
-  const gameId = doc.game.gameId;
-  // 50:50: quedan la correcta y una incorrecta; el DTO no dice cuál es cuál.
-  m.fiftyFifty(doc, { actorId: 'p_0', gameId, now: asked + 1 * S, randomInt: first });
-  const removed = doc.game.ladder.current.removed;
-  assert.equal(removed.length, 2);
-  assert.ok(!removed.includes(answerOf(doc)));
-  assert.equal(errCode(() => m.fiftyFifty(doc, { actorId: 'p_0', gameId, now: asked + 2 * S })), 'LIFELINE_USED');
-  assert.equal(errCode(() => m.predict(doc, { actorId: 'p_1', gameId, option: removed[0], now: asked + 2 * S })), 'INVALID_ANSWER');
+test('ranking y podio: puntaje, luego aciertos, luego menor tiempo', () => {
+  const doc = room();
+  m.startGame(doc, { actorId: 'p_0', presence: presenceOf(doc), now: NOW, randomInt: first });
+  const [a, b, c] = doc.match.scores;
+  Object.assign(a, { points: 10, correct: 4, timeMs: 50 * S });
+  Object.assign(b, { points: 10, correct: 4, timeMs: 40 * S });
+  Object.assign(c, { points: 10, correct: 5, timeMs: 90 * S });
+  const ranked = m.ranking(doc);
+  assert.deepEqual(ranked.map((s) => [s.name, s.rank]), [[c.name, 1], [b.name, 2], [a.name, 3]]);
+});
 
-  // Público: el reloj se pausa con el tiempo restante y se reanuda igual.
-  const remaining = doc.game.phaseEndsAt - (asked + 4 * S);
-  m.predict(doc, { actorId: 'p_1', gameId, option: answerOf(doc), now: asked + 3 * S });
-  m.askAudience(doc, { actorId: 'p_0', gameId, now: asked + 4 * S });
-  assert.equal(doc.phase, 'lifeline');
-  m.predict(doc, { actorId: 'p_2', gameId, option: answerOf(doc), now: asked + 5 * S });
-  m.predict(doc, { actorId: 'p_3', gameId, option: wrongOf(doc), now: asked + 6 * S });
-  assert.equal(project(doc, 'p_0').question.audience, null, 'porcentajes solo al terminar la consulta');
+test('consola: pausar congela el reloj, reanudar lo respeta; saltar y forzar cambio; finalizar', () => {
+  const doc = room();
+  const asked = toQuestion(doc);
+  const c1 = contestant(doc);
+  m.pause(doc, { ...host(doc), now: asked + 10 * S });
+  assert.equal(project(doc, 'p_1').paused.remainingMs, 20 * S);
+  assert.equal(m.isDue(doc, asked + 999 * S), false, 'en pausa nada vence');
+  assert.equal(errCode(() => m.confirmAnswer(doc, { actorId: c1, gameId: doc.game.gameId, option: 0, now: asked + 11 * S })), 'PAUSED');
+  assert.equal(errCode(() => m.pause(doc, { actorId: c1, gameId: doc.game.gameId, now: asked })), 'NOT_HOST');
+  m.resume(doc, { ...host(doc), now: asked + 100 * S });
+  assert.equal(doc.game.phaseEndsAt, asked + 120 * S);
+
+  const before = doc.game.ladder.current.questionId;
+  m.skipQuestion(doc, { ...host(doc), now: asked + 101 * S, randomInt: first });
+  assert.notEqual(doc.game.ladder.current.questionId, before);
+  assert.equal(doc.game.ladder.level, 1, 'saltar no cuenta como acierto ni fallo');
+
+  m.confirmAnswer(doc, { actorId: c1, gameId: doc.game.gameId, option: answerOf(doc), now: asked + 103 * S });
+  m.forceChange(doc, { ...host(doc), now: asked + 104 * S, randomInt: first });
+  assert.equal(doc.phase, 'selecting');
+  const forced = doc.match.history[0];
+  assert.deepEqual([forced.reason, forced.points, forced.correct], ['forced', 1, 1]);
+
+  m.finishGame(doc, { ...host(doc), now: asked + 105 * S });
+  assert.equal(doc.phase, 'finished');
+  assert.equal(project(doc, 'p_2').ranking.length, 3, 'al final todos ven el ranking completo');
+  m.playAgain(doc, { ...host(doc), now: asked + 106 * S });
+  assert.deepEqual([doc.phase, doc.match], ['lobby', null]);
+});
+
+test('comodines: 50:50, consulta al público con votos privados y llamada privada', () => {
+  const doc = room(['Ana', 'Luis', 'Eva', 'Pablo', 'Sara']);
+  const asked = toQuestion(doc);
+  const c1 = contestant(doc);
+  const gameId = doc.game.gameId;
+  const audience = ['p_1', 'p_2', 'p_3', 'p_4'].filter((id) => id !== c1);
+  m.fiftyFifty(doc, { actorId: c1, gameId, now: asked + S, randomInt: first });
+  assert.equal(doc.game.ladder.current.removed.length, 2);
+  assert.ok(!doc.game.ladder.current.removed.includes(answerOf(doc)));
+
+  const remaining = doc.game.phaseEndsAt - (asked + 2 * S);
+  assert.equal(errCode(() => m.audienceVote(doc, { actorId: audience[0], gameId, option: 0, now: asked + 2 * S })), 'WRONG_PHASE');
+  m.askAudience(doc, { actorId: c1, gameId, now: asked + 2 * S });
+  m.audienceVote(doc, { actorId: audience[0], gameId, option: answerOf(doc), now: asked + 3 * S });
+  m.audienceVote(doc, { actorId: audience[1], gameId, option: answerOf(doc), now: asked + 3 * S });
+  assert.equal(errCode(() => m.audienceVote(doc, { actorId: 'p_0', gameId, option: 0, now: asked + 3 * S })), 'NOT_AUDIENCE');
+  assert.equal(errCode(() => m.audienceVote(doc, { actorId: c1, gameId, option: 0, now: asked + 3 * S })), 'NOT_AUDIENCE');
+  const during = project(doc, 'p_0');
+  assert.equal(during.question.votes, 2);
+  assert.equal(during.question.audience, null, 'porcentajes solo al cerrar');
   const resumeAt = doc.game.phaseEndsAt;
   m.advance(doc, resumeAt, first);
-  assert.equal(doc.phase, 'question');
   assert.equal(doc.game.phaseEndsAt - resumeAt, remaining);
-  const audience = project(doc, 'p_3').question.audience;
-  assert.equal(audience.total, 3);
-  assert.equal(audience.counts[answerOf(doc)], 2);
+  assert.equal(project(doc, 'p_0').question.audience.counts[answerOf(doc)], 2);
 
-  // Llamada: solo el concursante ve la sugerencia.
-  assert.equal(errCode(() => m.callFriend(doc, { actorId: 'p_0', gameId, targetId: 'p_0', now: resumeAt + S })), 'INVALID_TARGET');
-  m.callFriend(doc, { actorId: 'p_0', gameId, targetId: 'p_2', now: resumeAt + S });
-  assert.equal(errCode(() => m.friendSuggest(doc, { actorId: 'p_1', gameId, option: 0, now: resumeAt + 2 * S })), 'NOT_FRIEND');
-  m.friendSuggest(doc, { actorId: 'p_2', gameId, option: answerOf(doc), comment: '  Lo vimos en la retro  ', now: resumeAt + 2 * S });
-  assert.equal(doc.phase, 'question', 'la respuesta del compañero reanuda la pregunta');
-  assert.equal(project(doc, 'p_0').question.friend.comment, 'Lo vimos en la retro');
-  assert.equal(project(doc, 'p_1').question.friend.option, null);
-  assert.equal(project(doc, 'p_2').question.friend.comment, null);
-
-  // El público suma 1 punto por acierto; las predicciones individuales no se publican.
-  assert.ok(!JSON.stringify(project(doc, 'p_1')).includes('"predictions":{'));
-  m.confirmAnswer(doc, { actorId: 'p_0', gameId, option: answerOf(doc), now: resumeAt + 3 * S });
-  const reveal = project(doc, 'p_1').reveal;
-  assert.deepEqual(reveal.hits.sort(), ['Eva', 'Luis']);
-  assert.equal(reveal.myHit, true);
-  assert.equal(project(doc, 'p_3').reveal.myHit, false);
-  assert.equal(doc.series.scores.find((s) => s.playerId === 'p_1').audiencePoints, 1);
+  m.callFriend(doc, { actorId: c1, gameId, targetId: audience[2], now: resumeAt + S });
+  assert.equal(errCode(() => m.callFriend(doc, { actorId: c1, gameId, targetId: 'p_0', now: resumeAt + S })), 'WRONG_PHASE');
+  m.friendSuggest(doc, { actorId: audience[2], gameId, option: answerOf(doc), comment: 'Seguro', now: resumeAt + 2 * S });
+  assert.equal(project(doc, c1).question.friend.comment, 'Seguro');
+  assert.equal(project(doc, 'p_0').question.friend.comment, null, 'el anfitrión tampoco ve la sugerencia');
 });
 
-test('serie: «Continuar», podio al final y reinicio que conserva la configuración', () => {
-  const doc = room(['Ana', 'Luis', 'Eva'], { bank: 'mixto', rounds: 2, ladder: 5, questionSeconds: 30 });
-  toHotSeat(doc, 'p_1');
-  const g1 = doc.game.gameId;
-  assert.equal(doc.game.phaseEndsAt - doc.game.phaseStartedAt, 30 * S, 'tiempo fijo de 30 s');
-  m.walkAway(doc, { actorId: 'p_1', gameId: g1, now: NOW + 5 * S });
-  m.nextStep(doc, { actorId: 'p_1', gameId: g1, now: NOW + 6 * S, randomInt: first });
-  assert.equal(doc.phase, 'roundEnd');
-  assert.equal(errCode(() => m.continueSeries(doc, { actorId: 'p_1', gameId: g1, now: NOW + 7 * S })), 'NOT_HOST');
-  m.continueSeries(doc, { actorId: 'p_0', gameId: g1, now: NOW + 7 * S, randomInt: first });
-  assert.equal(doc.series.current, 2);
-  assert.equal(doc.phase, 'fastest');
-  assert.notEqual(doc.game.gameId, g1, 'cada ronda tiene su identificador');
-  assert.equal(errCode(() => m.walkAway(doc, { actorId: 'p_1', gameId: g1, now: NOW + 8 * S })), 'STALE_GAME');
-
-  toHotSeat(doc, 'p_2', NOW + 8 * S);
-  const g2 = doc.game.gameId;
-  const used = new Set(doc.series.usedQuestions);
-  assert.equal(used.size, doc.series.usedQuestions.length, 'sin preguntas repetidas en la serie');
-  m.endLadder(doc, { actorId: 'p_0', gameId: g2, now: NOW + 9 * S });
-  m.advance(doc, doc.game.phaseEndsAt, first); // revelación → fin de ronda
-  m.advance(doc, doc.game.phaseEndsAt, first); // fin de ronda → final
-  assert.equal(doc.phase, 'finished');
-  assert.equal(doc.series.complete, true);
-  assert.equal(project(doc, 'p_0').series.scores.length, 3);
-  m.playAgain(doc, { actorId: 'p_0', gameId: g2, now: NOW + 10 * S });
-  assert.equal(doc.phase, 'lobby');
-  assert.equal(doc.settings.ladder, 5);
-  assert.equal(doc.series, null);
+test('no se puede llamar al anfitrión', () => {
+  const doc = room();
+  const asked = toQuestion(doc);
+  assert.equal(errCode(() => m.callFriend(doc, { actorId: contestant(doc), gameId: doc.game.gameId, targetId: 'p_0', now: asked + S })), 'INVALID_TARGET');
 });
 
 test('las opciones públicas de millonario.js coinciden con el servidor', () => {
   const source = fs.readFileSync(path.join(__dirname, '../../public/millonario.js'), 'utf8');
   const match = source.match(/var OPTIONS = Object\.freeze\((\{.*?\})\);/u);
   assert.ok(match, 'OPTIONS en millonario.js');
-  const options = JSON.parse(match[1]);
-  const expected = {
-    banks: bank.bankOptions().map((b) => ({ ...b, capacity: Object.fromEntries(mconfig.SETTINGS_OPTIONS.ladder.map((n) => [String(n), bank.maxRounds(b.id, n)])) })),
-    rounds: mconfig.SETTINGS_OPTIONS.rounds,
+  assert.deepEqual(JSON.parse(match[1]), {
+    categories: bank.categoryOptions(),
     ladder: mconfig.SETTINGS_OPTIONS.ladder,
     questionSeconds: mconfig.SETTINGS_OPTIONS.questionSeconds,
     defaults: mconfig.DEFAULT_SETTINGS,
-    friendCommentMax: mconfig.FRIEND_COMMENT_MAX,
-  };
-  assert.deepEqual(options, expected);
+    maxPlayers: mconfig.MAX_PLAYERS,
+  });
 });

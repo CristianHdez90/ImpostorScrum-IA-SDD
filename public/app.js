@@ -233,7 +233,7 @@
     $('connection').hidden = !inRoom;
     $('identity').hidden = !inRoom || !$('identity-name').textContent;
     if (!inRoom) {
-      ['host-controls', 'secret-panel', 'clues-panel', 'phase-bar', 'table-panel', 'room-chip', 'mill-ladder-panel'].forEach(function (id) { $(id).hidden = true; });
+      ['host-controls', 'secret-panel', 'clues-panel', 'phase-bar', 'table-panel', 'room-chip', 'mill-rank-panel', 'mill-hist-panel', 'mill-console', 'sound-toggle'].forEach(function (id) { $(id).hidden = true; });
       setFormAlert('action-error', null);
     }
     if (focusTitle !== false) {
@@ -409,6 +409,8 @@
     $('identity-name').textContent = '';
     state.code = null;
     state.phase = null;
+    Mill.leave();
+    state.lastDto = null;
     if (window.history && window.history.replaceState) window.history.replaceState(null, '', '/');
     showView('home');
     announce(message);
@@ -1226,29 +1228,27 @@
     if (!hostActive) $('reset-confirm').hidden = true;
   }
 
-  /** Paneles compartidos en Millonario: barra de fase, escalera, mesa y controles del anfitrión. */
+  /** Paneles compartidos en Millonario: barra de fase y código de sala. El anfitrión presenta, no juega. */
   function renderMillPanels(dto) {
     var phase = dto.phase;
     var inGame = phase !== 'lobby';
-    var active = inGame && phase !== 'finished';
     $('phase-bar').hidden = !inGame;
     $('phase-label').textContent = Mill.PHASE_LABELS[phase] || '';
     if (Mill.PHASE_ICONS[phase]) $('phase-icon').setAttribute('href', '#' + Mill.PHASE_ICONS[phase]);
-    $('round-label').textContent = dto.series ? 'Ronda ' + dto.series.current + ' de ' + dto.series.total : '';
-    var lap = dto.ladder && Mill.isLadderPhase(phase) && phase !== 'roundEnd' ? 'Pregunta ' + dto.ladder.level + ' de ' + dto.ladder.size : '';
+    $('round-label').textContent = dto.stats ? 'Turno ' + dto.stats.turn : '';
+    var lap = dto.ladder && (phase === 'question' || phase === 'lifeline' || phase === 'answer') ? 'Pregunta ' + dto.ladder.level + ' de ' + dto.ladder.size : '';
     $('lap-label').textContent = lap;
     $('lap-label').hidden = !lap;
-    $('timer-wrap').hidden = !dto.deadline;
+    // El reloj de la pregunta es el anillo del escenario; la barra solo muestra el de otras fases.
+    $('timer-wrap').hidden = !dto.deadline || phase === 'question' || Boolean(dto.paused);
     $('secret-panel').hidden = true;
     $('clues-panel').hidden = true;
-    $('table-panel').hidden = !inGame;
-    if (inGame) renderTable(dto);
+    $('table-panel').hidden = true;
+    $('host-controls').hidden = true;
+    $('reset-confirm').hidden = true;
     $('game-layout').setAttribute('data-active', inGame ? 'true' : 'false');
     $('room-chip').hidden = !inGame;
     if ($('room-chip-code').textContent !== dto.code) $('room-chip-code').textContent = dto.code;
-    var hostActive = dto.me.isHost && active;
-    $('host-controls').hidden = !hostActive;
-    if (!hostActive) $('reset-confirm').hidden = true;
   }
 
   function renderClueHistory(clues) {
@@ -1510,6 +1510,7 @@
   }
 
   function fatal(kind) {
+    Mill.leave();
     if (state.leaving) { leaveRoomLocally('Saliste de la sala.'); return; } // el servidor ya nos quitó de la sala
     stopSync();
     clearInterval(state.timerInterval);

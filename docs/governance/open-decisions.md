@@ -62,3 +62,16 @@
 | D-11 (Millonario) | Millonario Ágil | Solo se sienta quien ordena bien; sin aciertos elegibles se repite con otra pregunta |
 
 Pendiente: D-04 (revisión humana del banco de preguntas), D-06, D-08 y D-10 del prompt maestro de Millonario Ágil.
+
+## Millonario Ágil v2: supuestos aplicados el 2026-11-30 (APR-025), pendientes de confirmar
+
+| ID | Decisión aplicada | Alternativa |
+|---|---|---|
+| M2-01 | Sin dedo más rápido (deja sin efecto D-11), sin rondas ni predicciones: el sorteo decide la silla caliente | Dedo más rápido como desempate |
+| M2-02 | Puntos acumulados sin seguros ni retirada; al fallar se conservan | Seguros a mitad de escalera |
+| M2-03 | Sonido activado por defecto en la pantalla del anfitrión, desactivado en los móviles | Activado en todos |
+| M2-04 | Al agotarse las preguntas de una dificultad se usa la más cercana y, en último caso, se repite | Limitar la escalera |
+| M2-05 | Votar en la consulta al público no da puntos (cambia la parte de público de D-02) | Mantener +1 punto |
+| M2-06 | Consulta cada 1,5 s en Vercel sin cambios; revisar el plan de Upstash antes de jugar con 50 personas | Subir el intervalo en salas grandes |
+
+Pendiente: D-04 (revisión humana de las 290 preguntas).

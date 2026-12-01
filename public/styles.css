@@ -666,34 +666,6 @@ legend { font-weight: 700; margin-bottom: 0.6rem; padding: 0; }
 .create-layout > .btn-ghost { align-self: center; }
 .settings-grid-2 { grid-template-columns: 1fr; }
 
-/* ---------- Millonario: dedo más rápido ---------- */
-.mill-prompt { font-size: 1.2rem; font-weight: 700; margin-bottom: 0.4rem; }
-.order-items { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0.75rem 0; }
-.order-item {
-  display: flex; align-items: center; gap: 0.6rem; min-height: 52px; text-align: left;
-  padding: 0.6rem 0.9rem; border-radius: 12px; font: inherit; font-weight: 650; cursor: pointer;
-  background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
-}
-.order-item:hover:not([disabled]) { border-color: var(--mint); }
-.order-item.is-picked { opacity: 0.55; cursor: default; }
-.order-badge {
-  display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%;
-  background: var(--mint); color: var(--mint-ink); font-weight: 800; flex: none;
-}
-.order-picked { margin: 0 0 0.9rem; padding-left: 1.6rem; display: grid; gap: 0.25rem; min-height: 1.5rem; }
-.order-picked li { font-weight: 650; }
-.order-picked.is-static li::marker { color: var(--mint); font-weight: 800; }
-.mill-headline { font-size: clamp(1.3rem, 1.1rem + 1vw, 1.8rem); font-weight: 800; margin: 0 0 0.3rem; }
-.fr-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-.fr-row {
-  display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.7rem; align-items: center;
-  padding: 0.5rem 0.7rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
-}
-.fr-row.is-winner { border-color: var(--gold); background: rgba(255, 209, 102, 0.1); }
-.fr-name { font-weight: 650; overflow-wrap: anywhere; }
-.fr-hits { color: var(--muted); font-size: 0.85rem; }
-.fr-time { font-variant-numeric: tabular-nums; font-weight: 700; }
-
 /* ---------- Millonario: pregunta ---------- */
 .q-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .q-stake { font-weight: 750; color: var(--gold); }
@@ -738,7 +710,6 @@ legend { font-weight: 700; margin-bottom: 0.6rem; padding: 0; }
 .lifeline[disabled] { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
 .ll-status { font-size: 0.75rem; color: var(--muted); font-weight: 650; }
 .ll-status:empty { display: none; }
-.walk-row { margin-top: 1rem; }
 .friend-suggestion { margin: 0; font-size: 1.05rem; font-weight: 650; }
 .bars-box { margin: 0.5rem 0 1rem; }
 .bars-title { font-weight: 700; margin-bottom: 0.4rem; }
@@ -748,42 +719,199 @@ legend { font-weight: 700; margin-bottom: 0.6rem; padding: 0; }
 .bar-pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .bar-row.is-correct .bar-letter, .bar-row.is-correct .bar-pct { color: var(--mint); }
 
-/* ---------- Millonario: revelación y fin de ronda ---------- */
-.mill-banner { grid-template-columns: auto 1fr; }
-.mill-banner:not(:has(.result-icon)) { grid-template-columns: 1fr; }
-.mill-banner[data-result="good"] { background: linear-gradient(135deg, rgba(94, 234, 212, 0.18), rgba(94, 234, 212, 0.04)); border-color: rgba(94, 234, 212, 0.5); }
-.mill-banner[data-result="neutral"] { background: linear-gradient(135deg, rgba(255, 209, 102, 0.16), rgba(255, 209, 102, 0.03)); border-color: rgba(255, 209, 102, 0.5); }
-.mill-banner[data-result="bad"] { background: linear-gradient(135deg, rgba(255, 155, 155, 0.16), rgba(185, 163, 255, 0.05)); border-color: rgba(255, 155, 155, 0.5); }
-.mill-banner .result-icon { background: var(--gold); color: var(--ink); }
-.reveal-expl { margin-top: 0.5rem; }
-.mill-ranking-row { grid-template-columns: 3rem 1fr auto auto; }
-.ranking-detail { color: var(--muted); font-size: 0.85rem; }
 
-/* ---------- Millonario: escalera lateral ---------- */
-.ladder { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 3px; }
-.rung {
-  display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.5rem; align-items: center;
-  padding: 0.3rem 0.6rem; border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--muted);
+/* ---------- Millonario v2: tema de estudio (azul neón) ---------- */
+body[data-theme="millonario"] {
+  --felt: #040a22;
+  --felt-deep: #030719;
+  --surface: #0a1640;
+  --surface-2: #10215a;
+  --line: #23408f;
+  --muted: #a9bde8;
+  --neon: #4cc9ff;
+  --neon-soft: rgba(76, 201, 255, 0.18);
+  --violet: #7fb4ff;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -5%, rgba(76, 201, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 105%, rgba(40, 70, 200, 0.28), transparent 70%),
+    var(--felt);
+  background-attachment: fixed;
 }
-.rung-level { font-weight: 700; }
-.rung-points { font-weight: 650; }
-.rung-safe { font-size: 0.72rem; font-weight: 800; color: var(--mint); }
-.rung.is-safe { color: var(--text); }
-.rung.is-passed { color: var(--mint); }
-.rung.is-current { background: var(--gold); color: var(--ink); }
-.rung.is-current .rung-safe { color: var(--mint-ink); }
+body[data-theme="millonario"] .card { border-color: rgba(76, 201, 255, 0.22); }
+
+.sound-toggle[aria-pressed="true"] { color: var(--neon, var(--mint)); border-color: currentColor; }
+
+/* Configuración: categorías */
+.category-fieldset { border: 0; margin: 0 0 1rem; padding: 0; }
+.category-fieldset legend { font-weight: 700; margin-bottom: 0.4rem; }
+.category-grid { display: grid; gap: 0.75rem; }
+.category-group { display: grid; gap: 0.35rem; }
+.category-group-title { margin: 0; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.category-option {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-control); background: var(--surface-2); border: 1px solid var(--line); cursor: pointer;
+}
+.category-option input { width: 1.15rem; height: 1.15rem; accent-color: var(--mint); }
+.category-option:has(input:checked) { border-color: var(--mint); }
+.category-option:has(input:focus-visible) { outline: 3px solid var(--mint); outline-offset: 2px; }
+
+/* Consola del anfitrión */
+.mill-console {
+  display: grid; gap: 0.6rem; margin-bottom: 1rem; padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-card); background: rgba(3, 7, 25, 0.7); border: 1px solid var(--line);
+}
+.mill-stats { margin: 0; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.mill-console-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mill-console .confirm-panel p { margin: 0 0 0.5rem; }
+.mill-paused {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 0 0 1rem;
+  padding: 0.6rem; border-radius: 12px; font-weight: 750; color: var(--gold);
+  background: rgba(255, 209, 102, 0.1); border: 1px dashed var(--gold);
+}
+.mill-me {
+  margin: 0 0 1rem; padding: 0.6rem 0.9rem; border-radius: 12px; font-weight: 650;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.mill-me[data-status="playing"] { border-color: var(--gold); color: var(--gold); }
+.mill-me[data-status="done"] { color: var(--muted); }
+
+/* Escenario */
+.stage {
+  position: relative; padding: clamp(1rem, 0.6rem + 2vw, 2rem); border-radius: 22px; text-align: center;
+  background: linear-gradient(180deg, rgba(16, 33, 90, 0.85), rgba(4, 10, 34, 0.92));
+  border: 1px solid rgba(76, 201, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(76, 201, 255, 0.08), 0 0 48px rgba(76, 201, 255, 0.12), var(--shadow-card);
+}
+.stage-kicker { margin: 0 0 0.5rem; color: var(--neon, var(--mint)); font-weight: 700; letter-spacing: 0.02em; }
+.stage-sub { margin: 0.75rem 0 0; color: var(--muted); }
+.roller {
+  margin: 0.5rem 0; min-height: 1.3em; font-size: clamp(2rem, 1.4rem + 3vw, 3.6rem); font-weight: 800;
+  color: var(--text); text-shadow: 0 0 24px rgba(76, 201, 255, 0.55);
+}
+.stage-intro { animation: intro-in 600ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.intro-name {
+  margin: 0.25rem 0 1.25rem; font-size: clamp(2rem, 1.3rem + 3.2vw, 3.8rem); font-weight: 800; color: var(--gold);
+  text-shadow: 0 0 28px rgba(255, 209, 102, 0.45); overflow-wrap: anywhere;
+}
+.intro-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; }
+.intro-stats div { padding: 0.6rem; border-radius: 14px; background: rgba(3, 7, 25, 0.55); border: 1px solid var(--line); }
+.intro-stats dt { font-size: 0.8rem; color: var(--muted); }
+.intro-stats dd { margin: 0.2rem 0 0; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes intro-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+
+/* Pregunta */
+.stage-question { text-align: left; }
+.q-top { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; align-items: center; }
+.q-chip {
+  justify-self: start; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700;
+  color: var(--neon, var(--mint)); background: var(--neon-soft, rgba(94, 234, 212, 0.12)); border: 1px solid currentColor;
+}
+.q-who { grid-column: 1; color: var(--muted); font-weight: 650; }
+.q-top .q-stake { grid-column: 1; }
+.timer-ring {
+  --p: 1; --ring: var(--neon, var(--mint));
+  grid-column: 2; grid-row: 1 / span 3; width: 4.6rem; height: 4.6rem; border-radius: 50%;
+  display: grid; place-items: center; position: relative;
+  background: conic-gradient(var(--ring) calc(var(--p) * 360deg), rgba(255, 255, 255, 0.08) 0);
+  box-shadow: 0 0 22px rgba(76, 201, 255, 0.35);
+  transition: background 250ms linear;
+}
+.timer-ring::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--felt-deep); }
+.timer-ring span { position: relative; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timer-ring.is-warn { --ring: var(--gold); box-shadow: 0 0 22px rgba(255, 209, 102, 0.45); }
+.timer-ring.is-urgent { --ring: #ff5d73; box-shadow: 0 0 26px rgba(255, 93, 115, 0.6); animation: ring-pulse 1s ease-in-out infinite; }
+@keyframes ring-pulse { 50% { transform: scale(1.07); } }
+.stage-question .mill-question-text {
+  margin: 1rem 0 1.25rem; padding: 1rem 1.25rem; text-align: center; border-radius: 16px;
+  font-size: clamp(1.2rem, 1rem + 1.2vw, 2rem);
+  background: rgba(3, 7, 25, 0.6); border: 1.5px solid rgba(76, 201, 255, 0.5);
+  box-shadow: inset 0 0 24px rgba(76, 201, 255, 0.12);
+}
+/* Opciones con forma de rombo alargado, como en el plató */
+body[data-theme="millonario"] .answer {
+  border-radius: 999px; padding-left: 1.1rem; background: linear-gradient(180deg, #10215a, #081436);
+  border-color: rgba(76, 201, 255, 0.45);
+}
+body[data-theme="millonario"] .answer:hover:not(.is-static) { border-color: var(--neon); box-shadow: 0 0 16px rgba(76, 201, 255, 0.3); }
+body[data-theme="millonario"] .answer-letter { background: transparent; color: var(--gold); border-radius: 50%; }
+body[data-theme="millonario"] .answer.is-static { cursor: default; }
+body[data-theme="millonario"] .answer.is-selected { background: linear-gradient(180deg, #ffb84d, #e8902a); border-color: #ffd166; color: var(--ink); }
+body[data-theme="millonario"] .answer.is-selected .answer-letter { color: var(--ink); }
+body[data-theme="millonario"] .answer.is-selected .answer-mark { color: var(--ink); }
+body[data-theme="millonario"] .answer.is-correct { background: linear-gradient(180deg, #2fd27a, #179a55); border-color: #7cf0b0; color: #04210f; animation: correct-flash 600ms ease-in-out 3; }
+body[data-theme="millonario"] .answer.is-correct .answer-letter,
+body[data-theme="millonario"] .answer.is-correct .answer-mark { color: #04210f; }
+body[data-theme="millonario"] .answer.is-wrong { background: linear-gradient(180deg, #8c1f33, #5a1020); border-color: #ff5d73; }
+@keyframes correct-flash { 50% { filter: brightness(1.35); } }
+.mill-watch { margin: 0.75rem 0 0; text-align: center; }
+#mill-contestant-actions { display: grid; gap: 1rem; margin-top: 0.5rem; }
+#mill-contestant-actions .card-title { margin: 0; }
+.lifeline.is-used { text-decoration: line-through; }
+
+/* Respuesta */
+.answer-banner { margin-bottom: 1rem; padding: 1rem; border-radius: 16px; border: 1.5px solid; }
+.answer-banner[data-result="correct"] { border-color: #7cf0b0; background: rgba(47, 210, 122, 0.14); }
+.answer-banner[data-result="wrong"] { border-color: #ff5d73; background: rgba(255, 93, 115, 0.12); }
+.answer-title { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.4rem); font-weight: 800; }
+.answer-banner[data-result="correct"] .answer-title { color: #7cf0b0; }
+.answer-banner[data-result="wrong"] .answer-title { color: #ff8b9c; }
+.answer-detail { margin: 0.35rem 0 0; font-weight: 650; }
+.answer-banner[data-result="pending"] { border-color: var(--gold); background: rgba(255, 209, 102, 0.1); }
+.answer-banner[data-result="pending"] .answer-title { color: var(--gold); }
+body[data-theme="millonario"] .answer.is-locked { animation: locked-pulse 0.4s ease-in-out infinite alternate; }
+@keyframes locked-pulse { to { box-shadow: 0 0 26px rgba(255, 184, 77, 0.75); } }
+.stage-answer .answer-grid { text-align: left; }
+
+/* Final */
+.stage-final .podium { margin: 1rem auto 1.5rem; }
+.stage-final .finish-actions { justify-content: center; }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; display: none; }
+.confetti.is-active { display: block; }
+
+/* Ranking e historial */
+.mill-rank, .mill-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.mill-side .table-list { margin: 0; }
+.rank-row, .hist-row {
+  display: grid; align-items: center; gap: 0.55rem; padding: 0.4rem 0.55rem; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid transparent;
+}
+.rank-row { grid-template-columns: 2.2rem auto 1fr auto; }
+.rank-row.is-playing { border-color: var(--gold); }
+.rank-row.is-me { border-color: var(--mint); }
+.rank-pos { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.rank-who, .hist-who { display: flex; flex-direction: column; min-width: 0; }
+.rank-name, .hist-name { font-weight: 650; overflow-wrap: anywhere; }
+.rank-meta, .hist-meta { font-size: 0.8rem; color: var(--muted); }
+.rank-points { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--neon, var(--gold)); }
+.hist-row { grid-template-columns: 3rem 1fr; }
+.hist-row.is-me { border-color: var(--mint); }
+.hist-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; }
+.mill-side { max-height: 26rem; overflow: auto; }
+
+/* Pantalla principal (anfitrión en TV o proyector): letra más grande */
+@media (min-width: 1100px) {
+  body.stage-mode .stage-question .mill-question-text { font-size: clamp(1.8rem, 1rem + 1.6vw, 2.8rem); }
+  body.stage-mode .answer { min-height: 72px; font-size: 1.25rem; }
+  body.stage-mode .timer-ring { width: 6rem; height: 6rem; }
+  body.stage-mode .timer-ring span { font-size: 2.2rem; }
+}
+@media (max-width: 480px) {
+  .intro-stats { grid-template-columns: 1fr; }
+  .timer-ring { width: 3.8rem; height: 3.8rem; }
+  .timer-ring span { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-intro, .timer-ring.is-urgent, body[data-theme="millonario"] .answer.is-correct, body[data-theme="millonario"] .answer.is-locked { animation: none; }
+}
 
 @media (min-width: 720px) {
   .game-menu { grid-template-columns: 1fr 1fr; }
   .settings-grid-2 { grid-template-columns: 1fr 1fr; }
-  .order-items { grid-template-columns: 1fr 1fr; }
   .answer-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) {
   .lifelines { grid-template-columns: 1fr; }
   .lifeline { flex-direction: row; min-height: 52px; }
-  .fr-row { grid-template-columns: auto 1fr auto; }
-  .fr-hits { grid-column: 2 / -1; grid-row: 2; }
   .mill-ranking-row { grid-template-columns: 2.5rem 1fr auto; }
   .ranking-detail { grid-column: 2 / -1; grid-row: 2; }
 }
